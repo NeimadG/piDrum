@@ -1,0 +1,1626 @@
+<config>
+	<volumelaws>
+		<law name="law1">
+			<point velocity="0" factor="0" />
+			<point velocity="16" factor="0.125" />
+			<point velocity="32" factor="0.25" />
+			<point velocity="48" factor="0.375" />
+			<point velocity="64" factor="0.5" />
+			<point velocity="80" factor="0.625" />
+			<point velocity="96" factor="0.75" />
+			<point velocity="112" factor="0.875" />
+			<point velocity="128" factor="1" />
+		</law>
+	</volumelaws>
+	<notes>
+		<note code="0x26" id="snare" name="Caisse Claire" />
+		<note code="0x28" id="rim" name="Rim shot" />
+		<note code="0x30" id="tom1" name="Tom 1" />
+		<note code="0x2D" id="tom2" name="Tom 2" />
+		<note code="0x29" id="tom3" name="Tom 3" />
+		<note code="0x31" id="cymbal1_i" name="Crash 1 i" />
+		<note code="0x37" id="cymbal1_o" name="Crash 1 b" />
+		<note code="0x39" id="cymbal2_i" name="Crash 2 i" />
+		<note code="0x34" id="cymbal2_o" name="Crash 2 b" />
+		<note code="0x33" id="cymbal3_i" name="Ride i" />
+		<note code="0x35" id="cymbal3_o" name="Ride b" />
+		<note code="0x24" id="kick" name="Grosse Caisse" />
+		<note code="0x04" id="HHPedal" name="Pedale Charleston" />
+		<note code="0x2C" id="HHPedalHit" name="Frappe Pedale Charleston" />
+		<note id="HH_o" name="Charleston i">
+			<input code="0x1A" />
+			<input code="0x16" />
+		</note>
+		<note id="HH_i" name="Charleston b">
+			<input code="0x2E" />
+			<input code="0x2A" />
+		</note>
+		<note code="0x3A" id="cymbal4_i" name="Crash 4 i" />
+		<note code="0x3B" id="cymbal4_o" name="Crash 4 b" />
+		<note code="0x3C" id="cymbal5_i" name="Crash 5 i" />
+		<note code="0x3D" id="cymbal5_o" name="Crash 5 b" />
+		<note code="0x3E" id="cymbal6_i" name="Crash 6 i" />
+		<note code="0x3F" id="cymbal6_o" name="Crash 6 b" />
+	</notes>
+	<drumkits default="kit1" enable_kit="true">
+		<drumkit name="kit1">
+			<hihat_instrument name="HiHat1_i" volume="0.25" pan="0.370000005">
+				<cymbals hitnoteid="HH_i" levelnoteid="HHPedal" autolevel="2" autolevelthreshold="4" autolevelenabled="false">
+					<level maxlvl="0x14" volume="1">
+						<sound file="snds/TD3/TD3_HH01_OpCtr.wav" volume="1" />
+					</level>
+					<level maxlvl="0x28" volume="1">
+						<sound file="snds/TD3/TD3_HH01_MedCtr.wav" volume="1" />
+					</level>
+					<level volume="1">
+						<sound file="snds/TD3/TD3_HH01_ClCtr.wav" volume="1" />
+					</level>
+				</cymbals>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="1" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.189999968" />
+					<p velocity="96" volume="0.372500181" />
+					<p velocity="128" volume="0.670000017" />
+				</volume_law>
+			</hihat_instrument>
+			<hihat_instrument name="HiHat1_o" volume="0.359999985" pan="0.370000005">
+				<cymbals hitnoteid="HH_o" levelnoteid="HHPedal" autolevel="2" autolevelthreshold="0" autolevelenabled="false">
+					<level maxlvl="0x14" volume="1">
+						<sound file="snds/TD3/TD3_HH02_OpCtr.wav" volume="1" />
+					</level>
+					<level maxlvl="0x28" volume="1">
+						<sound file="snds/TD3/TD3_HH02_MedCtr.wav" volume="1" />
+					</level>
+					<level volume="1">
+						<sound file="snds/TD3/TD3_HH02_ClCtr.wav" volume="1" />
+					</level>
+				</cymbals>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="1" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.149999946" />
+					<p velocity="96" volume="0.299999952" />
+					<p velocity="128" volume="0.49000001" />
+				</volume_law>
+			</hihat_instrument>
+			<pedal_instrument name="hhpedal" noteid="HHPedal" pan="0.5" volume="1">
+				<sounds>
+					<sound file="snds/Hihat/hh3pedal.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="true" eq_b1="0.461317509" eq_b2="0.801677883" eq_b3="1" />
+				</effects>
+				<pedalMap close="35" open="18">
+					<p velocity="0" volume="0.179999977" />
+					<p velocity="3.200001" volume="1.0200001" />
+				</pedalMap>
+			</pedal_instrument>
+			<group_instrument name="SnareGrO" noteid="snare" pan="0.5" volume="0" fade_duration="0.0">
+				<group name="grp2" volume="1" min="48" max="127">
+					<sounds>
+						<sound file="snds/musicradar-drum-samples/Assorted Hits/Snares/Tama Wood/CYCdh_TamSnrTgt-07.wav" volume="1">
+							<attack />
+						</sound>
+					</sounds>
+					<sound file="snds/Hihat/hh1.wav" volume="1" />
+					<volume_law>
+						<p velocity="64" volume="0" />
+						<p velocity="79" volume="0.0299999993" />
+						<p velocity="95" volume="0.069999963" />
+						<p velocity="111" volume="0.14000009" />
+						<p velocity="127" volume="0.439999998" />
+					</volume_law>
+				</group>
+				<group name="grp3" volume="1" min="0" max="0x7F">
+					<sounds>
+						<sound file="snds/musicradar-drum-samples/Assorted Hits/Snares/Ludwig A/CYCdh_LudSnrA-01.wav" volume="1">
+							<attack />
+						</sound>
+					</sounds>
+					<volume_law>
+						<p velocity="0" volume="0.0299999993" />
+						<p velocity="32" volume="0.12999998" />
+						<p velocity="64" volume="0.28000012" />
+						<p velocity="96" volume="0.502499819" />
+						<p velocity="128" volume="1" />
+					</volume_law>
+				</group>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</group_instrument>
+			<simple_instrument name="Kick1" noteid="kick" pan="0.5" volume="0.399999976" fade_duration="0">
+				<sounds>
+					<sound file="snds/Kick/k26.wav" min="0" max="0x7F" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="true" eq_b1="0.461317509" eq_b2="0.801677883" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash1_i" noteid="cymbal1_i" pan="0.299999982" volume="0.329999983" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr3.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash1_o" noteid="cymbal1_o" pan="0.299999982" volume="0.189999998" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr12.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash2_i" noteid="cymbal2_i" pan="0.5" volume="0.239999995" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr8.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash2_o" noteid="cymbal2_o" pan="0.5" volume="0.25" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr4.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Ride_i" noteid="cymbal3_i" pan="0.5" volume="1.36000001" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/links/ride/CYCdh_Kurz06-Ride01.wav" min="0x0" max="0x80" volume="2.47000003">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Ride_o" noteid="cymbal3_o" pan="0.639999986" volume="0.75" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr11.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.30249995" />
+					<p velocity="128" volume="0.31250006" />
+				</volume_law>
+			</simple_instrument>
+			<simple_instrument name="pedale" noteid="HHPedalHit" volume="0" pan="0.5" fade_duration="0">
+				<sounds>
+					<sound file="snds/Hihat/hh3pedal.wav" min="0x0" max="0x7F" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law min="0" max="128">
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="0.980000019" />
+				</volume_law>
+			</simple_instrument>
+			<simple_instrument name="tom_1" noteid="tom1" pan="0.389999986" volume="0.349999994" fade_duration="0">
+				<sounds>
+					<sound file="snds/toms/yamaha-oak-custom-tom-high_D_major_c.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="10" g0="0.500000238" g128="1.00000048" />
+							<p t="20" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="tom_2" noteid="tom2" pan="0.5" volume="0.359999985" fade_duration="0">
+				<sounds>
+					<sound file="snds/toms/yamaha-oak-custom-tom-mid_A_major_c.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="10" g0="0.500000238" g128="1.00000048" />
+							<p t="20" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="tom_3" noteid="tom3" pan="0.639999986" volume="0.370000005" fade_duration="0">
+				<sounds>
+					<sound file="snds/toms/yamaha-oak-custom-tom-low_C_minor_c.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="10" g0="0.500000238" g128="1" />
+							<p t="20" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Rim shot" noteid="rim" pan="0.5" volume="3.89999986" fade_duration="0">
+				<sounds>
+					<sound file="snds/musicradar-drum-samples/Drum Kits/Kit 1 - Acoustic close/CYCdh_K1close_SdSt-02.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="snare_0" noteid="snare" pan="0.5" volume="1" fade_duration="0">
+				<sounds>
+					<sound file="snds/Snare_trick/snare_dry1.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="36" g0="1" g128="1" />
+							<p t="40" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.189999968" />
+					<p velocity="96" volume="0.432499945" />
+					<p velocity="128" volume="0.779999971" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<group_instrument name="snare_B" noteid="snare" pan="0.5" volume="0" fade_duration="0">
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<group name="claque" min="33" max="127" volume="1">
+					<sounds>
+						<sound file="snds/Snare/s1.wav" volume="0.349999994">
+							<attack />
+						</sound>
+					</sounds>
+					<volume_law min="33" max="127">
+						<p velocity="33" volume="0" />
+						<p velocity="56" volume="0.0525000021" />
+						<p velocity="80" volume="0.169999957" />
+						<p velocity="103" volume="0.30249995" />
+						<p velocity="127" volume="0.48999989" />
+					</volume_law>
+				</group>
+				<group name="snare_main" min="0" max="127" volume="1">
+					<sounds>
+						<sound file="snds/Snare_trick/snare_dry1.wav" volume="0.799999952">
+							<attack>
+								<p t="0" g0="0.0399999022" g128="1.68000007" />
+								<p t="20" g0="1" g128="1" />
+								<p t="21" g0="1" g128="1" />
+							</attack>
+						</sound>
+					</sounds>
+					<volume_law min="0" max="0">
+						<p velocity="0" volume="0" />
+						<p velocity="32" volume="0.0525000021" />
+						<p velocity="64" volume="0.219999984" />
+						<p velocity="96" volume="0.459999919" />
+						<p velocity="128" volume="0.839999974" />
+					</volume_law>
+				</group>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</group_instrument>
+			<simple_instrument name="simple_0" noteid="cymbal3_i" pan="0.5" volume="0" fade_duration="0">
+				<sounds>
+					<sound file="snds/tone.wav" min="0x0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="simple_1" noteid="tom1" pan="0.5" volume="0" fade_duration="0">
+				<sounds>
+					<sound file="snds/tone.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash4_i" noteid="cymbal4_i" pan="0.299999982" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr3.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash4_o" noteid="cymbal4_o" pan="0.299999982" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr12.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash5_i" noteid="cymbal5_i" pan="0.269999981" volume="0.349999994" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr8.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash5_o" noteid="cymbal5_o" pan="0.5" volume="0.50999999" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr4.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash6_i" noteid="cymbal6_i" pan="0.5" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr8.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash6_o" noteid="cymbal6_o" pan="0.5" volume="1.83999991" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/musicradar-drum-samples/Drum Kits/Kit 3 - Acoustic/CyCdh_K3Crash-07.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law min="0" max="128">
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.00999999978" />
+					<p velocity="64" volume="0.0199999996" />
+					<p velocity="96" volume="0.0299999993" />
+					<p velocity="128" volume="0.309999973" />
+				</volume_law>
+			</simple_instrument>
+		</drumkit>
+		<drumkit name="LP-shaOTD">
+			<hihat_instrument name="HiHat1_i" volume="0.610000014" pan="0.370000005">
+				<cymbals hitnoteid="HH_i" levelnoteid="HHPedal" autolevel="2" autolevelthreshold="4" autolevelenabled="false">
+					<level maxlvl="0x4" volume="1">
+						<sound file="snds/TD3/TD3_HH01_OpCtr.wav" volume="1" />
+					</level>
+					<level maxlvl="0x13" volume="1">
+						<sound file="snds/TD3/TD3_HH01_MedCtr.wav" volume="1" />
+					</level>
+					<level volume="1">
+						<sound file="snds/TD3/TD3_HH01_ClCtr.wav" volume="1" />
+					</level>
+				</cymbals>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="1" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.189999968" />
+					<p velocity="96" volume="0.372500181" />
+					<p velocity="128" volume="0.670000017" />
+				</volume_law>
+			</hihat_instrument>
+			<hihat_instrument name="HiHat1_o" volume="0.610000014" pan="0.370000005">
+				<cymbals hitnoteid="HH_o" levelnoteid="HHPedal" autolevel="2" autolevelthreshold="0" autolevelenabled="false">
+					<level maxlvl="0x4" volume="1">
+						<sound file="snds/TD3/TD3_HH02_OpCtr.wav" volume="1" />
+					</level>
+					<level maxlvl="0x13" volume="1">
+						<sound file="snds/TD3/TD3_HH02_MedCtr.wav" volume="1" />
+					</level>
+					<level volume="1">
+						<sound file="snds/TD3/TD3_HH02_ClCtr.wav" volume="1" />
+					</level>
+				</cymbals>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="1" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.149999946" />
+					<p velocity="96" volume="0.299999952" />
+					<p velocity="128" volume="0.49000001" />
+				</volume_law>
+			</hihat_instrument>
+			<group_instrument name="SnareGrO" noteid="snare" pan="0.5" volume="0" fade_duration="0.0">
+				<group name="grp2" volume="1" min="48" max="127">
+					<sounds>
+						<sound file="snds/musicradar-drum-samples/Assorted Hits/Snares/Tama Wood/CYCdh_TamSnrTgt-07.wav" volume="1">
+							<attack />
+						</sound>
+					</sounds>
+					<sound file="snds/Hihat/hh1.wav" volume="1" />
+					<volume_law>
+						<p velocity="64" volume="0" />
+						<p velocity="79" volume="0.0299999993" />
+						<p velocity="95" volume="0.069999963" />
+						<p velocity="111" volume="0.14000009" />
+						<p velocity="127" volume="0.439999998" />
+					</volume_law>
+				</group>
+				<group name="grp3" volume="1" min="0" max="0x7F">
+					<sounds>
+						<sound file="snds/musicradar-drum-samples/Assorted Hits/Snares/Ludwig A/CYCdh_LudSnrA-01.wav" volume="1">
+							<attack />
+						</sound>
+					</sounds>
+					<volume_law>
+						<p velocity="0" volume="0.0299999993" />
+						<p velocity="32" volume="0.12999998" />
+						<p velocity="64" volume="0.28000012" />
+						<p velocity="96" volume="0.502499819" />
+						<p velocity="128" volume="1" />
+					</volume_law>
+				</group>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</group_instrument>
+			<simple_instrument name="Kick1" noteid="kick" pan="0.5" volume="0.649999976" fade_duration="0.0">
+				<sounds>
+					<sound file="snds/Kick/k80.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash1_i" noteid="cymbal1_i" pan="0.299999982" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr3.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash1_o" noteid="cymbal1_o" pan="0.299999982" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr12.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash2_i" noteid="cymbal2_i" pan="0.5" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr6.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash2_o" noteid="cymbal2_o" pan="0.5" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr4.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Ride_i" noteid="cymbal3_i" pan="0.639999986" volume="0.649999976" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/musicradar-drum-samples/Drum Kits/Kit 3 - Acoustic/CyCdh_K3Crash-05.wav" min="0x0" max="0x80" volume="2.47000003">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Ride_o" noteid="cymbal3_o" pan="0.639999986" volume="1.14999998" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr11.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.30249995" />
+					<p velocity="128" volume="0.31250006" />
+				</volume_law>
+			</simple_instrument>
+			<simple_instrument name="pedale" noteid="HHPedalHit" volume="0" pan="0.5" fade_duration="0">
+				<sounds>
+					<sound file="snds/Hihat/hh3pedal.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="tom_1" noteid="tom1" pan="0.389999986" volume="0.599999964" fade_duration="0">
+				<sounds>
+					<sound file="snds/toms/yamaha-oak-custom-tom-high_D_major.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="10" g0="0.500000238" g128="1.00000048" />
+							<p t="20" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="tom_2" noteid="tom2" pan="0.5" volume="0.599999964" fade_duration="0">
+				<sounds>
+					<sound file="snds/toms/yamaha-oak-custom-tom-mid_A_major.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="10" g0="0.500000238" g128="1.00000048" />
+							<p t="20" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="tom_3" noteid="tom3" pan="0.639999986" volume="0.560000002" fade_duration="0">
+				<sounds>
+					<sound file="snds/[99Sounds] 99 Drum Samples/Samples/kick-tape.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="10" g0="0.500000238" g128="1" />
+							<p t="20" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="1" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Rim shot" noteid="rim" pan="0.5" volume="0.399999976" fade_duration="0">
+				<sounds>
+					<sound file="snds/[99Sounds] 99 Drum Samples/Samples/snare-tape.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="1" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="snare_0" noteid="snare" pan="0.5" volume="0" fade_duration="0">
+				<sounds>
+					<sound file="snds/Snare_trick/snare_dry1.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="36" g0="1" g128="1" />
+							<p t="40" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.189999968" />
+					<p velocity="96" volume="0.432499945" />
+					<p velocity="128" volume="0.779999971" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<group_instrument name="snare_B" noteid="snare" pan="0.5" volume="1.29999995" fade_duration="0">
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<group name="claque" min="33" max="127" volume="1">
+					<sounds>
+						<sound file="snds/Snare/s1.wav" volume="0.349999994">
+							<attack />
+						</sound>
+					</sounds>
+					<volume_law min="33" max="127">
+						<p velocity="33" volume="0" />
+						<p velocity="56" volume="0.0525000021" />
+						<p velocity="80" volume="0.169999957" />
+						<p velocity="103" volume="0.30249995" />
+						<p velocity="127" volume="0.48999989" />
+					</volume_law>
+				</group>
+				<group name="snare_main" min="0" max="127" volume="1">
+					<sounds>
+						<sound file="snds/Snare_trick/snare_dry1.wav" volume="0.799999952">
+							<attack>
+								<p t="0" g0="0.0399999022" g128="1.68000007" />
+								<p t="20" g0="1" g128="1" />
+								<p t="21" g0="1" g128="1" />
+							</attack>
+						</sound>
+					</sounds>
+					<volume_law>
+						<p velocity="0" volume="0" />
+						<p velocity="32" volume="0.0625" />
+						<p velocity="64" volume="0.25" />
+						<p velocity="96" volume="0.5625" />
+						<p velocity="128" volume="1" />
+					</volume_law>
+				</group>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</group_instrument>
+			<simple_instrument name="simple_0" noteid="cymbal3_i" pan="0.5" volume="0" fade_duration="0">
+				<sounds>
+					<sound file="snds/tone.wav" min="0x0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="simple_1" noteid="tom1" pan="0.5" volume="0" fade_duration="0">
+				<sounds>
+					<sound file="snds/tone.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+		</drumkit>
+		<drumkit name="kit1_0">
+			<hihat_instrument name="HiHat1_i" volume="0.25" pan="0.370000005">
+				<cymbals hitnoteid="HH_i" levelnoteid="HHPedal" autolevel="2" autolevelthreshold="4" autolevelenabled="false">
+					<level maxlvl="0x4" volume="1">
+						<sound file="snds/TD3/TD3_HH01_OpCtr.wav" volume="1" />
+						<sound file="snds/musicradar-drum-samples/Assorted Hits/Hi Hats/Zildjian K Hats/KHats Clsd-01.wav" volume="1" />
+						<sound file="snds/musicradar-drum-samples/Assorted Hits/Hi Hats/Zildjian K Hats/KHats Clsd-02.wav" volume="1" />
+					</level>
+					<level maxlvl="0x11" volume="1">
+						<sound file="snds/TD3/TD3_HH01_MedCtr.wav" volume="1" />
+					</level>
+					<level volume="1">
+						<sound file="snds/TD3/TD3_HH01_ClCtr.wav" volume="1" />
+					</level>
+				</cymbals>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="1" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.189999968" />
+					<p velocity="96" volume="0.372500181" />
+					<p velocity="128" volume="0.670000017" />
+				</volume_law>
+			</hihat_instrument>
+			<hihat_instrument name="HiHat1_o" volume="0.949999988" pan="0.370000005">
+				<cymbals hitnoteid="HH_o" levelnoteid="HHPedal" autolevel="2" autolevelthreshold="0" autolevelenabled="false">
+					<level maxlvl="0x4" volume="1">
+						<sound file="snds/TD3/TD3_HH02_OpCtr.wav" volume="1" />
+					</level>
+					<level maxlvl="0x11" volume="1">
+						<sound file="snds/TD3/TD3_HH02_MedCtr.wav" volume="1" />
+					</level>
+					<level volume="1">
+						<sound file="snds/TD3/TD3_HH02_ClCtr.wav" volume="1" />
+					</level>
+				</cymbals>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="1" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.149999946" />
+					<p velocity="96" volume="0.299999952" />
+					<p velocity="128" volume="0.49000001" />
+				</volume_law>
+			</hihat_instrument>
+			<pedal_instrument name="hhpedal" noteid="HHPedal" pan="0.5" volume="1">
+				<sounds>
+					<sound file="snds/Hihat/hh3pedal.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="true" eq_b1="0.461317509" eq_b2="0.801677883" eq_b3="1" />
+				</effects>
+				<pedalMap close="35" open="5">
+					<p velocity="0" volume="0.179999977" />
+					<p velocity="3.200001" volume="1.0200001" />
+				</pedalMap>
+			</pedal_instrument>
+			<group_instrument name="SnareGrO" noteid="snare" pan="0.5" volume="0" fade_duration="0.0">
+				<group name="grp2" volume="1" min="48" max="127">
+					<sounds>
+						<sound file="snds/musicradar-drum-samples/Assorted Hits/Snares/Tama Wood/CYCdh_TamSnrTgt-07.wav" volume="1">
+							<attack />
+						</sound>
+					</sounds>
+					<sound file="snds/Hihat/hh1.wav" volume="1" />
+					<volume_law>
+						<p velocity="64" volume="0" />
+						<p velocity="79" volume="0.0299999993" />
+						<p velocity="95" volume="0.069999963" />
+						<p velocity="111" volume="0.14000009" />
+						<p velocity="127" volume="0.439999998" />
+					</volume_law>
+				</group>
+				<group name="grp3" volume="1" min="0" max="0x7F">
+					<sounds>
+						<sound file="snds/musicradar-drum-samples/Assorted Hits/Snares/Ludwig A/CYCdh_LudSnrA-01.wav" volume="1">
+							<attack />
+						</sound>
+					</sounds>
+					<volume_law>
+						<p velocity="0" volume="0.0299999993" />
+						<p velocity="32" volume="0.12999998" />
+						<p velocity="64" volume="0.28000012" />
+						<p velocity="96" volume="0.502499819" />
+						<p velocity="128" volume="1" />
+					</volume_law>
+				</group>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</group_instrument>
+			<simple_instrument name="Kick1" noteid="kick" pan="0.5" volume="0.399999976" fade_duration="0">
+				<sounds>
+					<sound file="snds/Kick/k26.wav" min="0" max="0x7F" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="true" eq_b1="0.461317509" eq_b2="0.801677883" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash1_i" noteid="cymbal1_i" pan="0.299999982" volume="0.340000004" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr3.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash1_o" noteid="cymbal1_o" pan="0.299999982" volume="0.370000005" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr12.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash2_i" noteid="cymbal2_i" pan="0.5" volume="0.310000002" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr8.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash2_o" noteid="cymbal2_o" pan="0.5" volume="0.370000005" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr4.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Ride_i" noteid="cymbal3_i" pan="0.639999986" volume="1.36000001" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/links/ride/CYCdh_Kurz06-Ride01.wav" min="0x0" max="0x80" volume="2.47000003">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Ride_o" noteid="cymbal3_o" pan="0.639999986" volume="0.98999995" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr11.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.30249995" />
+					<p velocity="128" volume="0.31250006" />
+				</volume_law>
+			</simple_instrument>
+			<simple_instrument name="pedale" noteid="HHPedalHit" volume="0" pan="0.5" fade_duration="0">
+				<sounds>
+					<sound file="snds/Hihat/hh3pedal.wav" min="0x0" max="0x7F" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+				<volume_law min="0" max="128">
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="0.980000019" />
+				</volume_law>
+			</simple_instrument>
+			<simple_instrument name="tom_1" noteid="tom1" pan="0.389999986" volume="0.599999964" fade_duration="0">
+				<sounds>
+					<sound file="snds/toms/yamaha-oak-custom-tom-high_D_major_c.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="10" g0="0.500000238" g128="1.00000048" />
+							<p t="20" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="tom_2" noteid="tom2" pan="0.5" volume="0.599999964" fade_duration="0">
+				<sounds>
+					<sound file="snds/toms/yamaha-oak-custom-tom-mid_A_major_c.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="10" g0="0.500000238" g128="1.00000048" />
+							<p t="20" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="tom_3" noteid="tom3" pan="0.639999986" volume="0.439999998" fade_duration="0">
+				<sounds>
+					<sound file="snds/toms/yamaha-oak-custom-tom-low_C_minor_c.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="10" g0="0.500000238" g128="1" />
+							<p t="20" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Rim shot" noteid="rim" pan="0.5" volume="3.89999986" fade_duration="0">
+				<sounds>
+					<sound file="snds/musicradar-drum-samples/Drum Kits/Kit 1 - Acoustic close/CYCdh_K1close_SdSt-02.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="snare_0" noteid="snare" pan="0.5" volume="1" fade_duration="0">
+				<sounds>
+					<sound file="snds/Snare_trick/snare_dry1.wav" min="0" max="255" volume="1">
+						<attack>
+							<p t="0" g0="0" g128="1" />
+							<p t="36" g0="1" g128="1" />
+							<p t="40" g0="1" g128="1" />
+						</attack>
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.189999968" />
+					<p velocity="96" volume="0.432499945" />
+					<p velocity="128" volume="0.779999971" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<group_instrument name="snare_B" noteid="snare" pan="0.5" volume="0" fade_duration="0">
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<group name="claque" min="33" max="127" volume="1">
+					<sounds>
+						<sound file="snds/Snare/s1.wav" volume="0.349999994">
+							<attack />
+						</sound>
+					</sounds>
+					<volume_law min="33" max="127">
+						<p velocity="33" volume="0" />
+						<p velocity="56" volume="0.0525000021" />
+						<p velocity="80" volume="0.169999957" />
+						<p velocity="103" volume="0.30249995" />
+						<p velocity="127" volume="0.48999989" />
+					</volume_law>
+				</group>
+				<group name="snare_main" min="0" max="127" volume="1">
+					<sounds>
+						<sound file="snds/Snare_trick/snare_dry1.wav" volume="0.799999952">
+							<attack>
+								<p t="0" g0="0.0399999022" g128="1.68000007" />
+								<p t="20" g0="1" g128="1" />
+								<p t="21" g0="1" g128="1" />
+							</attack>
+						</sound>
+					</sounds>
+					<volume_law min="0" max="0">
+						<p velocity="0" volume="0" />
+						<p velocity="32" volume="0.0525000021" />
+						<p velocity="64" volume="0.219999984" />
+						<p velocity="96" volume="0.459999919" />
+						<p velocity="128" volume="0.839999974" />
+					</volume_law>
+				</group>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</group_instrument>
+			<simple_instrument name="simple_0" noteid="cymbal3_i" pan="0.5" volume="0" fade_duration="0">
+				<sounds>
+					<sound file="snds/tone.wav" min="0x0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="simple_1" noteid="tom1" pan="0.5" volume="0" fade_duration="0">
+				<sounds>
+					<sound file="snds/tone.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash4_i" noteid="cymbal4_i" pan="0.299999982" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr3.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash4_o" noteid="cymbal4_o" pan="0.299999982" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr12.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash5_i" noteid="cymbal5_i" pan="0.269999981" volume="0.349999994" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr8.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash5_o" noteid="cymbal5_o" pan="0.5" volume="0.50999999" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr4.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash6_i" noteid="cymbal6_i" pan="0.5" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr8.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+			<simple_instrument name="Crash6_o" noteid="cymbal6_o" pan="0.5" volume="0.299999982" fade_duration="0.3">
+				<sounds>
+					<sound file="snds/crash/cr4.wav" min="0" max="255" volume="1">
+						<attack />
+					</sound>
+				</sounds>
+				<volume_law>
+					<p velocity="0" volume="0" />
+					<p velocity="32" volume="0.0625" />
+					<p velocity="64" volume="0.25" />
+					<p velocity="96" volume="0.5625" />
+					<p velocity="128" volume="1" />
+				</volume_law>
+				<effects>
+					<effect name="rev_att" attack_gain="0" attack_duration="0" use="false" use_eq="false" eq_b1="1" eq_b2="1" eq_b3="1" />
+				</effects>
+			</simple_instrument>
+		</drumkit>
+	</drumkits>
+	<equalizers>
+		<config>
+			<equalizer_headset>
+				<channel name="band1_hs" label="band1">
+					<chan name="EQ1 B1 Volume" />
+					<chan name="EQ2 B1 Volume" />
+				</channel>
+				<channel name="band2_hs" label="band2">
+					<chan name="EQ1 B2 Volume" />
+					<chan name="EQ2 B2 Volume" />
+				</channel>
+				<channel name="band3_hs" label="band3">
+					<chan name="EQ1 B3 Volume" />
+					<chan name="EQ2 B3 Volume" />
+				</channel>
+				<channel name="band4_hs" label="band4">
+					<chan name="EQ1 B4 Volume" />
+					<chan name="EQ2 B4 Volume" />
+				</channel>
+				<channel name="band5_hs" label="band5">
+					<chan name="EQ1 B5 Volume" />
+					<chan name="EQ2 B5 Volume" />
+				</channel>
+			</equalizer_headset>
+			<equalizer_lineout>
+				<channel name="band1_lo" label="band1">
+					<chan name="EQ3 B1 Volume" />
+					<chan name="EQ4 B1 Volume" />
+				</channel>
+				<channel name="band2_lo" label="band2">
+					<chan name="EQ3 B2 Volume" />
+					<chan name="EQ4 B2 Volume" />
+				</channel>
+				<channel name="band3_lo" label="band3">
+					<chan name="EQ3 B3 Volume" />
+					<chan name="EQ4 B3 Volume" />
+				</channel>
+				<channel name="band4_lo" label="band4">
+					<chan name="EQ3 B4 Volume" />
+					<chan name="EQ4 B4 Volume" />
+				</channel>
+				<channel name="band5_lo" label="band5">
+					<chan name="EQ3 B5 Volume" />
+					<chan name="EQ4 B5 Volume" />
+				</channel>
+			</equalizer_lineout>
+			<mixer_levels>
+				<channel name="vol" label="vol">
+					<chan name="HPOUT1 Digital Volume" />
+					<switch name="HPOUT1 Digital Switch" default="true" />
+				</channel>
+				<channel name="inmix" label="inmix">
+					<chan name="HPOUT1L Input 2 Volume" />
+					<chan name="HPOUT1R Input 2 Volume" />
+				</channel>
+				<channel name="vol_lineout" label="vol_lineout">
+					<chan name="HPOUT2 Digital Volume" />
+					<switch name="HPOUT2 Digital Switch" default="true" />
+				</channel>
+				<channel name="inmix_lineout" label="inmix_lineout">
+					<chan name="HPOUT2L Input 2 Volume" />
+					<chan name="HPOUT2R Input 2 Volume" />
+				</channel>
+				<channel label="gain an." name="gainlinein">
+					<chan name="IN3L Volume" />
+					<chan name="IN3R Volume" />
+				</channel>
+				<channel label="gain num." name="gainlineinnum">
+					<chan name="IN3L Digital Volume" />
+					<chan name="IN3R Digital Volume" />
+				</channel>
+			</mixer_levels>
+			<line_in>
+				<chan name="LHPF1 Input 1" />
+				<chan name="LHPF2 Input 1" />
+			</line_in>
+		</config>
+		<equalizers>
+			<line_in value="LL" />
+			<mixer_levels>
+				<band name="vol" value="78.9998016" />
+				<band name="vol_lineout" value="63.9995155" />
+				<band name="gainlinein" value="39.9999962" />
+				<band name="gainlineinnum" value="53.9998283" />
+				<band name="inmix" value="46.9999924" />
+				<band name="inmix_lineout" value="0" />
+			</mixer_levels>
+			<equalizers_headset default="flat">
+				<eq name="kit2.1">
+					<band name="band1_hs" value="64.9998322" />
+					<band name="band2_hs" value="61.9999695" />
+					<band name="band3_hs" value="54.4999886" />
+					<band name="band4_hs" value="45.8333" />
+					<band name="band5_hs" value="37.9999657" />
+				</eq>
+				<eq name="headset1">
+					<band name="band1_hs" value="65.9999466" />
+					<band name="band2_hs" value="59.9999542" />
+					<band name="band3_hs" value="46.140728" />
+					<band name="band4_hs" value="33.8964462" />
+					<band name="band5_hs" value="39.9999428" />
+				</eq>
+				<eq name="intra">
+					<band name="band1_hs" value="64.9333191" />
+					<band name="band2_hs" value="65.9999847" />
+					<band name="band3_hs" value="54.9745064" />
+					<band name="band4_hs" value="45.1877594" />
+					<band name="band5_hs" value="33.9999542" />
+				</eq>
+				<eq name="flat">
+					<band name="band1_hs" value="50" />
+					<band name="band2_hs" value="50" />
+					<band name="band3_hs" value="50" />
+					<band name="band4_hs" value="50" />
+					<band name="band5_hs" value="50" />
+				</eq>
+			</equalizers_headset>
+			<equalizers_lineout default="flat">
+				<eq name="kit2.1">
+					<band name="band1_lo" value="99.9999084" />
+					<band name="band2_lo" value="61.9999695" />
+					<band name="band3_lo" value="54.4999886" />
+					<band name="band4_lo" value="45.8333" />
+					<band name="band5_lo" value="0" />
+				</eq>
+				<eq name="headset1">
+					<band name="band1_lo" value="65.9999466" />
+					<band name="band2_lo" value="59.9999542" />
+					<band name="band3_lo" value="46.140728" />
+					<band name="band4_lo" value="33.8964462" />
+					<band name="band5_lo" value="39.9999428" />
+				</eq>
+				<eq name="intra">
+					<band name="band1_lo" value="59.9333229" />
+					<band name="band2_lo" value="57.0537529" />
+					<band name="band3_lo" value="54.9745064" />
+					<band name="band4_lo" value="45.1877594" />
+					<band name="band5_lo" value="40.0912132" />
+				</eq>
+				<eq name="flat">
+					<band name="band1_lo" value="50.0159416" />
+					<band name="band2_lo" value="49.7317974863217" />
+					<band name="band3_lo" value="51.23312301763872" />
+					<band name="band4_lo" value="49.538101400727356" />
+					<band name="band5_lo" value="47.9999924" />
+				</eq>
+			</equalizers_lineout>
+		</equalizers>
+	</equalizers>
+	<effects useeffect="true" active="rev_att">
+		<effect name="rev_att" roomsize="0.309999049" damping="0.619999886" width="0.329999149" mix="0.119999684" attack_gain="3" attack_duration="100" />
+	</effects>
+	<metronome vol="114" tempo="150" subdiv="1" bar_length="1" profile="5" />
+	<record vol="0.209999993" />
+</config>

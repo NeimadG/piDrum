@@ -1,0 +1,99 @@
+
+
+#ifndef SRC_UNO_PAGES_KITPAGESTATE_H_SAV_
+#define SRC_UNO_PAGES_KITPAGESTATE_H_SAV_
+
+#include "UnoBaseState.h"
+#include "../../Context.h"
+
+namespace ISM
+{
+  namespace KIT
+  {
+    class KitPageState : public UnoBaseState
+    {
+      private:
+        enum EgrpType
+        {
+          GT_UNKNOWN,
+          GT_SIMPLE,
+          GT_HIHAT,
+        };
+
+        struct SLogicalGroup
+        {
+            EgrpType        groupType;
+            std::string     name;
+            int32_t         vol;
+            int32_t         pan;
+            pugi::xml_node  xmlNode;
+
+            SLogicalGroup(EgrpType i_type, std::string i_name, int32_t i_vol, int32_t i_pan, pugi::xml_node i_node):
+              groupType(i_type), name(i_name), vol(i_vol), pan(i_pan), xmlNode(i_node){}
+        };
+
+        typedef std::map<ItemBase*, int32_t> ItemIndexMap;
+        typedef std::pair<ItemBase*, int32_t> ItemIndexPair;
+        struct SGroup
+        {
+          SelectArea*     pArea;
+          Text*           pName;
+          Text*           pVol;
+          Text*           pPan;
+          ItemIndexMap    itemIndexMap;
+          SLogicalGroup*  pLogicalGroup;
+
+          SGroup(SelectArea* i_pArea, Text* i_pName, Text* i_pVol, Text* i_pPan):
+            pArea(i_pArea),
+            pName(i_pName),
+            pVol(i_pVol),
+            pPan(i_pPan),
+            pLogicalGroup(NULL){}
+        };
+        typedef std::vector<SGroup> Groups;
+        typedef std::vector<SLogicalGroup> LogicalGroups;
+
+      public:
+        enum EParams
+        {
+          P_TITLE  = CI_NUMBER,
+          P_KITNAME,
+          P_VOLUME,
+          P_ADD_ITEM,
+          P_SCROLLBAR,
+          P_FIRST_GROUP,
+        };
+
+
+      private:
+        Groups        _groups;
+        uint32_t      _groupLastIndex;
+        LogicalGroups _logicalGroups;
+        int32_t       _firstLogicalGroup;
+        int32_t       _highestFirstLogicalGroup;
+
+      public:
+        KitPageState(StateMachine* i_parentState);
+        virtual ~KitPageState();
+
+      private:
+        void appendGroup();
+        void appendGroup(pugi::xml_node i_node);
+        void rebuildSelectionList();
+        void resetGroupDisplay();
+        int32_t updateGroupDisplay(bool i_scrollDown);
+
+      protected:
+        virtual void handleData(const ParamValue& i_field);
+
+        virtual void onPageEntry();
+        virtual void onPageExit();
+        virtual void onEndCom();
+
+      public:
+        virtual void handleMessage(const QMessage& i_qm);
+    };
+  };
+};
+
+#endif

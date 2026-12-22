@@ -1,0 +1,569 @@
+/*
+ * KitPageState.cpp
+ *
+ *  Created on: 16 déc. 2016
+ *      Author: NEi-PC7
+ */
+
+#include <ostream>
+#include "KitPageState.h"
+#include <../IhmStateMachine.h>
+#include <sstream>
+#include <algorithm>
+#include <fstream>
+
+#define GROUP_SIZE 4
+#define GROUP_START_Y 47
+#define GROUP_SPACING 13
+#define GROUP_MAX_COUNT 6
+
+namespace ISM
+{
+  namespace KIT
+  {
+    KitPageState::KitPageState(StateMachine* i_parentState):
+          UnoBaseState(i_parentState),
+          _groupLastIndex(0),
+          _firstLogicalGroup(0),
+          _highestFirstLogicalGroup(0)
+    {
+      _commonItemsSelection.push_back(CI_HEADER);
+
+      addItem(P_TITLE,    new Text(60,  2,  34, 16, false, "kit", 2, 0,   0, 0));
+      addItem(P_KITNAME,  new Text(20, 25, 130, 16,  true,    "", 2, 0,   0, 0));
+      addItem(P_ADD_ITEM, new Text( 5, 25,  10, 14,  true,   "+", 2, 0, 128, 0));
+
+      _specItems.push_back( new Text(130, 45, 0, 0, false, "Vol",    1, 200, 200, 200));
+      addBargraphItem(P_VOLUME, new Bargraph(135, 57, 10, 68, true, 0, 0, 0, 190, 0, 0), "vol");
+
+      addItem(P_SCROLLBAR, new ScrollBar(3, GROUP_START_Y, 120));
+      updateScrollBar(P_SCROLLBAR, _logicalGroups.size(), GROUP_MAX_COUNT, 0);
+
+      //creation de la liste de selection
+      _selectionList.clear();
+      _selectionList.push_back(P_TITLE);
+      _selectionList.push_back(P_ADD_ITEM);
+      _selectionList.push_back(P_KITNAME);
+      _selectionList.push_back(P_VOLUME);
+    }
+
+    KitPageState::~KitPageState()
+    {
+      // TODO Auto-generated destructor stub
+    }
+
+    void KitPageState::handleData(const ParamValue& i_field)
+    {
+      if(i_field.type == SC_BTN_STATUS)
+      {
+        //cas particulier de la gestion de la selection dans la zone a defilement
+        if(_groups.size() != 0 && _selectedItemID >= P_FIRST_GROUP && (i_field.index == BTN_RIGHT || i_field.index == BTN_LEFT) && i_field.u8 == BTN_PRESSED && _selectionList.size() != 0)
+        {
+          //il faut scroller vers le haut ou quitter le premier
+          if(i_field.index == BTN_LEFT && _selectedItemID == _groups[0].itemIndexMap[_groups[0].pVol])
+          {
+            //il faut quitter le premier
+            if(_firstLogicalGroup == 0)
+            {
+              selectItem(P_KITNAME);
+              resetGroupDisplay();
+            }
+            //il faut scroller vers le haut
+            else
+            {
+              //scroller vers le haut
+              int32_t newIndex = -1 - updateGroupDisplay(false);
+
+              //selectionner ce qu'il faut : le pan du premier
+              selectItem(_groups[newIndex].itemIndexMap[_groups[newIndex].pPan]);
+            }
+          }
+          //il faut scroller vers le bas ou quitter le dernier
+          else if(i_field.index == BTN_RIGHT && _selectedItemID == _groups[_groupLastIndex].itemIndexMap[_groups[_groupLastIndex].pPan])
+          {
+            //il faut quitter le dernier
+            if(_firstLogicalGroup == _highestFirstLogicalGroup)
+            {
+              selectItem(P_TITLE);
+              resetGroupDisplay();
+            }
+            //il faut scroller vers le bas
+            else
+            {
+              //scroller vers le bas
+              int32_t newIdx  = GROUP_MAX_COUNT - updateGroupDisplay(true);
+
+              //selectionner ce qu'il faut : le volume du dernier
+              selectItem(_groups[newIdx].itemIndexMap[_groups[newIdx].pVol]);
+            }
+          }
+          else
+          {
+            //selection sans defilement
+
+            int32_t groupID = (_selectedItemID - P_FIRST_GROUP) / GROUP_SIZE;
+            SGroup& grp     = _groups[groupID];
+
+            if(i_field.index == BTN_RIGHT)
+            {
+              if(_selectedItemID == grp.itemIndexMap[grp.pPan])
+              {
+                //on est sur le pan : selectionner le volume de la ligne suivate
+                SGroup& nextGrp = _groups[groupID + 1];
+                selectItem(nextGrp.itemIndexMap[nextGrp.pVol]);
+              }
+              else
+              {
+                //on doit etre sur le volume : on selectionne le pan
+                selectItem(grp.itemIndexMap[grp.pPan]);
+              }
+            }
+            else if(i_field.index == BTN_LEFT)
+            {
+              if(_selectedItemID == grp.itemIndexMap[grp.pPan])
+              {
+                selectItem(grp.itemIndexMap[grp.pVol]);
+              }
+              else
+              {
+                //on doit etre sur le volume : on selectionne le pan de la ligne precedente
+                SGroup& nextGrp = _groups[groupID - 1];
+                selectItem(nextGrp.itemIndexMap[nextGrp.pPan]);
+              }
+            }
+          }
+        }
+        else if(manageSelection(i_field) == false)
+        {
+          switch(_selectedItemID)
+          {
+            case P_TITLE:
+              if((i_field.index == BTN_PLUS || i_field.index == BTN_MINUS) && i_field.u8 == BTN_PRESSED)
+              {
+                //il faut effacer les elements
+                clearAllItems();
+
+                //changer de page
+                setParentState(IhmStateMachine::ISM_AUDIO);
+              }
+              break;
+
+            case P_VOLUME:
+              {
+                SBargraphCtx& ctx = _bargraphCtxMap[_selectedItemID];
+                if(ctx.pBg != NULL)
+                {
+                  if(i_field.index == BTN_PLUS || i_field.index == BTN_MINUS)
+                  {
+                    float sign = 1.0f;
+                    if(i_field.index == BTN_MINUS)
+                    {
+                      sign = -1.0f;
+                    }
+
+                    if(i_field.u8 == BTN_MID_REPEAT)
+                    {
+                      sign *= 2.0f;
+                    }
+                    else if(i_field.u8 == BTN_LONG_REPEAT)
+                    {
+                      sign *= 4.0f;
+                    }
+
+                    float newValue = ctx.pBg->getValue() * 100.0f + sign;
+                    if(newValue > 100.0f)
+                    {
+                      newValue = 100.0f;
+                    }
+                    else if(newValue < 0.0f)
+                    {
+                      newValue = 0.0f;
+                    }
+
+                    printf("mise a jour bargraph %s %f -> %f\n", ctx.groupName.c_str(), (ctx.pBg->getValue()) * 100.0f, newValue);
+
+                    updateBarGraph(*ctx.pBg, newValue);
+                    launchComm();
+
+                    Context::getInstance()._alsaMixer.setGroupValue(ctx.groupName, newValue);
+                  }
+                }
+              }
+              break;
+
+            case P_KITNAME:
+              if(i_field.index == BTN_ENTER && i_field.u8 == BTN_PRESSED)
+              {
+                //tbd
+              }
+              break;
+
+            case P_ADD_ITEM:
+              if(i_field.index == BTN_ENTER && i_field.u8 == BTN_PRESSED)
+              {
+                clearAllItems();
+                setParentState(IhmStateMachine::ISM_PROG_NEWITEM);
+              }
+              break;
+
+            default:
+              if(_selectedItemID >= P_FIRST_GROUP)
+              {
+                int32_t groupId = (_selectedItemID - P_FIRST_GROUP) / GROUP_SIZE;
+
+                if(groupId < (int32_t)_groups.size() && _groups[groupId].pLogicalGroup != NULL)
+                {
+                  SGroup& grp = _groups[groupId];
+                  SLogicalGroup& logicalGroup = *grp.pLogicalGroup;
+                  if((i_field.index == BTN_PLUS || i_field.index == BTN_MINUS))
+                  {
+                    Text* pText;
+                    int32_t* pNewVal = NULL;
+                    std::string attributeName;
+                    QMessage msg;
+                    msg.id = MID_NONE;
+                    if(_selectedItemID == grp.itemIndexMap[grp.pPan])
+                    {
+                      pText         = grp.pPan;
+                      pNewVal       = &logicalGroup.pan;
+                      attributeName = "pan";
+                      msg.id = MID_UPDATE_INSTRUMENT_PAN;
+                    }
+                    else if(_selectedItemID == grp.itemIndexMap[grp.pVol])
+                    {
+                      pText         = grp.pVol;
+                      pNewVal       = &logicalGroup.vol;
+                      attributeName = "volume";
+                      msg.id = MID_UPDATE_INSTRUMENT_VOLUME;
+                    }
+                    if(pText != NULL && pNewVal != NULL)
+                    {
+                      int modifier = 0;
+                      if(i_field.u8 == BTN_PUSH)
+                      {
+                        modifier = 1;
+                      }
+                      else if(i_field.u8 == BTN_MID_REPEAT)
+                      {
+                        modifier = 2;
+                      }
+                      else if(i_field.u8 == BTN_LONG_REPEAT)
+                      {
+                        modifier = 5;
+                      }
+
+                      if(i_field.index == BTN_MINUS)
+                      {
+                        modifier *= -1;
+                      }
+
+                      *pNewVal += modifier;
+                      if(*pNewVal > 100)
+                      {
+                        *pNewVal = 100;
+                      }
+                      else if(*pNewVal < 0)
+                      {
+                        *pNewVal = 0;
+                      }
+
+                      std::ostringstream ostr;
+                      ostr.width(3);
+                      ostr << *pNewVal;
+                      updateText(*pText, ostr.str());
+
+                      //mise a jour de l'attribut XML
+                      float fValue = std::min(*pNewVal * 0.01f, 1.0f);
+                      if(logicalGroup.xmlNode)
+                      {
+                        logicalGroup.xmlNode.attribute(attributeName.c_str()).set_value(fValue);
+                        SUpdateMsg* pUpdtMsg = new SUpdateMsg;
+
+                        pUpdtMsg->itemIndex = groupId + _firstLogicalGroup;
+                        pUpdtMsg->u1.f = fValue;
+                        msg.u.pData = (void*)pUpdtMsg;
+
+                        if(! qsend(Context::getInstance()._configManagerQueue, msg))
+                        {
+                          delete pUpdtMsg;
+                        }
+                      }
+                      else
+                      {
+                        printf("Noeud XML invalide\n");
+                      }
+                    }
+
+                    launchComm();
+                  }
+                  else if(i_field.index == BTN_ENTER && i_field.u8 == BTN_PRESSED)
+                  {
+                    Context::getInstance()._itemEditNode  = logicalGroup.xmlNode;
+                    Context::getInstance()._itemEditIndex = groupId + _firstLogicalGroup;
+
+                    IhmStateMachine::EIhmStateMachineState nextState = IhmStateMachine::ISM_PROG_PAGE;
+                    if(strcmp(logicalGroup.xmlNode.name(), "hihat_instrument") == 0)
+                    {
+                      nextState = IhmStateMachine::ISM_HIHAT_PROG_PAGE;
+                    }
+
+                    clearAllItems();
+                    setParentState(nextState);
+                  }
+                }
+              }
+              break;
+          }
+        }
+      }
+    }
+
+    void KitPageState::appendGroup()
+    {
+      int index = P_FIRST_GROUP + _groups.size() * GROUP_SIZE;
+      uint8_t y = GROUP_START_Y + GROUP_SPACING * _groups.size();
+      _groups.push_back(SGroup(new SelectArea(10, y, 100, 15),
+                               new Text( 11, y, 50,  8, false, "", 1, 0, 0, 0),
+                               new Text( 80, y, 20,  8, false, "", 1, 0, 0, 0),
+                               new Text(105, y, 20,  8, false, "", 1, 0, 0, 0)
+                               ));
+      _groupLastIndex = _groups.size() - 1;
+
+      SGroup& grp       = _groups.back();
+      grp.pLogicalGroup = NULL;
+
+
+      //creation de la map des index (dans les 2 sens)
+      grp.itemIndexMap.insert(ItemIndexPair(grp.pArea, index++));
+      grp.itemIndexMap.insert(ItemIndexPair(grp.pName, index++));
+      grp.itemIndexMap.insert(ItemIndexPair(grp.pVol,  index++));
+      grp.itemIndexMap.insert(ItemIndexPair(grp.pPan,  index++));
+
+      //ajouter les items
+      addItem(grp.itemIndexMap[grp.pArea], grp.pArea);
+      addItem(grp.itemIndexMap[grp.pName], grp.pName);
+      addItem(grp.itemIndexMap[grp.pVol],  grp.pVol);
+      addItem(grp.itemIndexMap[grp.pPan],  grp.pPan);
+
+      //et on dessine le tout
+      drawItem(*grp.pName, false);
+      drawItem(*grp.pVol,  false);
+      drawItem(*grp.pPan,  false);
+    }
+
+    void KitPageState::appendGroup(pugi::xml_node i_node)
+    {
+      std::string name = "noname";
+      if(i_node.attribute("name"))
+      {
+        name = i_node.attribute("name").as_string();
+      }
+
+      float pan = 0.5f;
+      if(i_node.attribute("pan"))
+      {
+        pan = i_node.attribute("pan").as_float();
+      }
+
+      float vol = 0.5f;
+      if(i_node.attribute("volume"))
+      {
+        vol = i_node.attribute("volume").as_float();
+      }
+
+      EgrpType type = GT_UNKNOWN;
+      if((strcmp(i_node.name(), "simple_instrument") == 0))
+      {
+        type = GT_SIMPLE;
+      }
+      else if((strcmp(i_node.name(), "hihat_instrument") == 0))
+      {
+        type = GT_HIHAT;
+      }
+
+      _logicalGroups.push_back(SLogicalGroup(type, name, (int)((vol * 100.0f) + 0.5f), (int)((pan * 100.0f) + 0.5f), i_node));
+
+      if(_groups.size() < GROUP_MAX_COUNT)
+      {
+        appendGroup();
+        _highestFirstLogicalGroup = 0;
+      }
+      else
+      {
+        _highestFirstLogicalGroup = _logicalGroups.size() - GROUP_MAX_COUNT;
+      }
+    }
+
+    void KitPageState::rebuildSelectionList()
+    {
+      int32_t oldSelId    = _selectedItemID;
+
+      //deselectionner
+      selectItem(NO_SELECTION);
+
+      _selectionList.clear();
+      _selectionList.push_back(P_TITLE);
+      _selectionList.push_back(P_ADD_ITEM);
+      _selectionList.push_back(P_KITNAME);
+      _selectionList.push_back(P_VOLUME);
+
+      for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
+      {
+        _selectionList.push_back(it->itemIndexMap[it->pVol]);
+        _selectionList.push_back(it->itemIndexMap[it->pPan]);
+      }
+
+      //reselectionner le meme ID
+      selectItem(oldSelId);
+    }
+
+    void KitPageState::resetGroupDisplay()
+    {
+      if(_groups.size() != 0)
+      {
+        _firstLogicalGroup = 0;
+
+        int32_t i = 0;
+        for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
+        {
+          updateText(it->itemIndexMap[it->pName], _logicalGroups[i].name);
+          std::ostringstream ostr;
+          ostr.width(3);
+          ostr << std::right << _logicalGroups[i].vol;
+          updateText(it->itemIndexMap[it->pVol],  ostr.str());
+
+          ostr.str("");
+          ostr.width(3);
+          ostr << std::right << _logicalGroups[i].pan;
+          updateText(it->itemIndexMap[it->pPan],  ostr.str());
+
+          it->pLogicalGroup = &_logicalGroups[i];
+
+          i++;
+        }
+
+        launchComm();
+      }
+    }
+
+    int32_t KitPageState::updateGroupDisplay(bool i_scrollDown)
+    {
+      int32_t oldPos = _firstLogicalGroup;
+      if(_groups.size() != 0)
+      {
+        if(i_scrollDown)
+        {
+          _firstLogicalGroup = std::min(_firstLogicalGroup + GROUP_MAX_COUNT, _highestFirstLogicalGroup);
+        }
+        else
+        {
+          if(_firstLogicalGroup >= GROUP_MAX_COUNT)
+          {
+            _firstLogicalGroup -= GROUP_MAX_COUNT;
+          }
+          else
+          {
+            _firstLogicalGroup = 0;
+          }
+        }
+
+        int32_t i = _firstLogicalGroup;
+        for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
+        {
+          updateText(it->itemIndexMap[it->pName], _logicalGroups[i].name);
+          std::ostringstream ostr;
+          ostr.width(3);
+          ostr << std::right << _logicalGroups[i].vol;
+          updateText(it->itemIndexMap[it->pVol],  ostr.str());
+
+          ostr.str("");
+          ostr.width(3);
+          ostr << std::right << _logicalGroups[i].pan;
+          updateText(it->itemIndexMap[it->pPan],  ostr.str());
+
+          it->pLogicalGroup = &_logicalGroups[i];
+
+          i++;
+        }
+
+        updateScrollBar(P_SCROLLBAR, _logicalGroups.size(), GROUP_MAX_COUNT, _firstLogicalGroup);
+
+        launchComm();
+      }
+
+      return (int32_t)_firstLogicalGroup - oldPos;
+    }
+
+    void KitPageState::onPageEntry()
+    {
+      //mise a jour des differents elements
+      updateText(P_KITNAME, Context::getInstance()._currentKitName);
+      updateBarGraph(P_VOLUME, Context::getInstance()._alsaMixer.getGroupValue("vol"));
+
+      _groupLastIndex = 0;
+      _firstLogicalGroup = 0;
+      _highestFirstLogicalGroup = 0;
+
+      //creation de elements avec le noeud XML du kit
+      //parcourir les noeuds
+      if(Context::getInstance()._currentKitNode && Context::getInstance()._currentKitNode.child("instruments"))
+      {
+        for (pugi::xml_node_iterator item = Context::getInstance()._currentKitNode.child("instruments").children().begin(); item != Context::getInstance()._currentKitNode.child("instruments").children().end(); ++item)
+        {
+          if(strcmp(item->name(), "simple_instrument") == 0 || strcmp(item->name(), "hihat_instrument") == 0)
+          {
+            printf("Ajouter noeud %s\n", item->name());
+            appendGroup(*item);
+          }
+        }
+      }
+
+      resetGroupDisplay();
+
+      rebuildSelectionList();
+
+      updateScrollBar(P_SCROLLBAR, _logicalGroups.size(), GROUP_MAX_COUNT, 0);
+
+
+      //selectionner le volume
+      selectItem(P_KITNAME);
+
+      launchComm();
+    }
+
+    void KitPageState::onPageExit()
+    {
+      //supprimer les groupes et leurs elements
+      //on sait qu'ils sont en fin de liste
+      int nItemsToDelete = _groups.size() * GROUP_SIZE;
+
+      for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
+      {
+        ItemIndexMap& map = it->itemIndexMap;
+        for(ItemIndexMap::iterator itMap = map.begin() ; itMap != map.end() ; ++itMap)
+        {
+          _allItemsMap.erase(itMap->second);
+        }
+      }
+
+      for(int i = _specItems.size() - nItemsToDelete ; i < nItemsToDelete ; i++)
+      {
+        delete _specItems[i];
+      }
+      _specItems.erase(_specItems.end()-nItemsToDelete, _specItems.end());
+      _groups.clear();
+
+      _logicalGroups.clear();
+    }
+
+    void KitPageState::onEndCom()
+    {
+    }
+
+    void KitPageState::handleMessage(const QMessage& /*i_qm*/)
+    {
+
+    }
+  };
+
+} /* namespace ISM */

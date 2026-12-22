@@ -1,0 +1,1094 @@
+/*
+ * ProgPageState.cpp
+ *
+ *  Created on: 16 déc. 2016
+ *      Author: NEi-PC7
+ */
+
+#include <ostream>
+#include <sstream>
+#include <../IhmStateMachine.h>
+#include "ProgPageState.h"
+#include "../../Context.h"
+#include "../../utils.h"
+
+
+#define GROUP_SIZE 5
+#define GROUP_START_Y 55
+#define GROUP_SPACING 21
+#define GROUP_FILE_MAX_LEN 25
+#define GROUP_MAX_COUNT 6
+
+namespace ISM
+{
+  namespace PROG
+  {
+
+    ProgPageState::ProgPageState(StateMachine* i_parentState):
+          UnoBaseState(i_parentState),
+          _groupLastIndex(0),
+          _firstLogicalGroup(0),
+          _highestFirstLogicalGroup(0),
+          _selectedItem(-1),
+          _creatingNewSound(false)
+    {
+      _commonItemsSelection.push_back(CI_HEADER);
+
+
+      addItem(P_TITLE, new Text(43,  6,  78, 8, false,  "programmation", 1, 0, 0, 0));
+
+#define NOTE_INFO_Y 42
+      addItem(P_ITEM_NAME,     new Text(20, 23, 130, 16, false, Context::getInstance()._itemEditNode.attribute("name").as_string(), 2, 0, 0, 0));
+      addItem(P_NEW_SOUND,     new Text( 7, NOTE_INFO_Y - 3, 10, 14, false, "+", 2, 0, 150, 0));
+      addItem(P_FADE_DURATION, new Text(25, NOTE_INFO_Y, 18,  8, false, "", 1, 0, 0, 0));
+      addItem(P_HIT_VELOCITY,  new Text(50, NOTE_INFO_Y,  12, 8, false, "..", 1, 0, 0, 0));
+      addItem(P_NOTE_ID,       new Text(65, NOTE_INFO_Y,  12, 8, false, "", 1, 0, 0, 0));
+      addItem(P_NOTE_NAME,     new Text(80, NOTE_INFO_Y,  75, 8, false, Context::getInstance()._itemEditNoteStrId, 1, 0, 0, 0));
+
+      addItem(P_SCROLLBAR, new ScrollBar(3, GROUP_START_Y, 127));
+      updateScrollBar(P_SCROLLBAR, _logicalGroups.size(), GROUP_MAX_COUNT, 0);
+
+
+      _selectionList.clear();
+      _selectionList.push_back(P_TITLE);
+      _selectionList.push_back(P_ITEM_NAME);
+      _selectionList.push_back(P_FADE_DURATION);
+      _selectionList.push_back(P_NOTE_ID);
+      _selectionList.push_back(P_NOTE_NAME);
+    }
+
+    ProgPageState::~ProgPageState()
+    {
+    }
+
+    void ProgPageState::onPageEntry()
+    {
+      //Context::getInstance()._xmlDocument.print(std::cout);
+      printf("nGrps %d %d\n", _groups.size(), _logicalGroups.size());
+      if(Context::getInstance()._itemEditNode)
+      {
+        bool newSoundValid = false;
+        //cas de l'ajout d'un nouveau son
+        pugi::xml_node xmlSounds = Context::getInstance()._itemEditNode.child("sounds");
+        if(!xmlSounds)
+        {
+          xmlSounds = Context::getInstance()._itemEditNode.append_child("sounds");
+        }
+
+        if(_creatingNewSound && !Context::getInstance()._selectedFile.empty())
+        {
+          printf("Ajouter le son %s\n", Context::getInstance()._selectedFile.c_str());
+
+          //creer le nouveau son
+          SoundItem* pSndItem = new SoundItem;
+          if(pSndItem->load(Context::getInstance()._selectedFile.c_str()))
+          {
+            int32_t nodeId = _logicalGroups.size();
+            std::ostringstream ostr;
+            ostr << Context::getInstance()._itemEditNode.attribute("name").as_string() << "_" << nodeId;
+            printf("Ajout d'un son avec le nom %s\n", ostr.str().c_str());
+            SoundItemAutoPtr sndItemAPtr(pSndItem);
+            SimpleSoundPlayer* pPlayer = new SimpleSoundPlayer(ostr.str(), sndItemAPtr, T_NORMAL, Context::getInstance()._itemEditFadeDuration);
+            pPlayer->_minVelocity = 0;
+            pPlayer->_maxVelocity = 255;
+
+            if(!sendUpdtMsgPtr(MID_ADD_SOUND_SIMPLE_INSTRUMENT,
+                               Context::getInstance()._itemEditIndex, (void*)pPlayer), 0)
+            {
+              delete pPlayer;
+              //delete pSndItem; //inutile a cause des echanges d'autopointeurs
+            }
+            else
+            {
+              pugi::xml_node xmlNewSound = xmlSounds.append_child("sound");
+              xmlNewSound.append_attribute("file").set_value(Context::getInstance()._selectedFile.c_str());
+              xmlNewSound.append_attribute("min").set_value(0x00);
+              xmlNewSound.append_attribute("max").set_value(0xFF);
+              xmlNewSound.append_attribute("volume").set_value(1.0f);
+              newSoundValid = true;
+            }
+          }
+          else
+          {
+            delete pSndItem;
+          }
+
+          Context::getInstance()._selectedFile.clear();
+        }
+
+
+        updateHeader();
+
+        _groupLastIndex           = 0;
+        _firstLogicalGroup        = 0;
+        _highestFirstLogicalGroup = 0;
+
+        if(Context::getInstance()._itemEditNode.child("sounds"))
+        {
+          for (pugi::xml_node_iterator item = Context::getInstance()._itemEditNode.child("sounds").children().begin(); item != Context::getInstance()._itemEditNode.child("sounds").children().end(); ++item)
+          {
+            if(strcmp(item->name(), "sound") == 0)
+            {
+              appendGroup(*item);
+            }
+          }
+        }
+
+        resetGroupDisplay();
+
+        rebuildSelectionList();
+
+        updateScrollBar(P_SCROLLBAR, _logicalGroups.size(), GROUP_MAX_COUNT, 0);
+
+        //si on a ajoute un son, le selectionner
+        if(newSoundValid)
+        {
+          _selectedItem = _logicalGroups.size() - 1;
+        }
+
+        if(_selectedItem != -1 && (uint32_t)_selectedItem < _logicalGroups.size())
+        {
+          int32_t selGrp = -1;
+          if(_selectedItem <= GROUP_MAX_COUNT)
+          {
+            _firstLogicalGroup = 0;
+            if((uint32_t)_selectedItem < _groups.size())
+            {
+              selGrp = _selectedItem;
+            }
+          }
+          else
+          {
+            _firstLogicalGroup = std::min(_highestFirstLogicalGroup, _selectedItem);
+            selGrp             =  _selectedItem - _firstLogicalGroup;
+          }
+          applyPagePosition();
+
+          if(selGrp == -1)
+          {
+            selectItem(P_TITLE);
+          }
+          else if(!Context::getInstance()._selectedFile.empty())
+          {
+            SLogicalGroup& loGrp = *_groups[selGrp].pLogicalGroup;
+            std::string oldFile = loGrp.file;
+            loGrp.file = Context::getInstance()._selectedFile;
+
+            if(!setNewSound(_selectedItem, *_groups[selGrp].pLogicalGroup))
+            {
+              loGrp.file = oldFile;
+            }
+
+            updateItem(_groups[selGrp], loGrp);
+            selectItem(_groups[selGrp].itemIndexMap[_groups[selGrp].pFile]);
+          }
+        }
+        else
+        {
+          //selectionner le titre
+          selectItem(P_TITLE);
+        }
+
+        launchComm();
+      }
+
+      _selectedItem = -1;
+      Context::getInstance()._selectedFile.clear();
+      _creatingNewSound = false;
+    }
+
+    void printNoteList(const NoteList& il)
+    {
+      for(NoteList::const_iterator it = il.begin() ; it != il.end() ; ++it)
+      {
+        printf("%02X ", *it);
+      }
+    }
+
+    void ProgPageState::updateNote(pugi::xml_node i_oldNoteNode, uint8_t i_oldNoteId, std::string& i_newNoteName, uint8_t i_newNoteId, std::string& o_strId)
+    {
+      std::ostringstream ostr;
+      ostr.width(2);
+      ostr.fill('0');
+      ostr << std::hex << std::uppercase << (int)i_newNoteId;
+      o_strId = ostr.str();
+
+      //si code de note non trouvé
+      if(i_newNoteName.length() == 0)
+      {
+        //si code de note non trouvé
+        i_newNoteName = "note_" + o_strId;
+
+        QMessage msg;
+        msg.id = MID_DELETE_ITEM_NOTE_MAPPING;
+        SUpdateMsg* pUpdtMsg = new SUpdateMsg;
+        pUpdtMsg->itemIndex = Context::getInstance()._itemEditIndex;
+        msg.u.pData = pUpdtMsg;
+
+        //si on quitte une note definie
+        if(i_oldNoteNode)
+        {
+          Context::getInstance().findNote(i_oldNoteNode.attribute("id").as_string(), pUpdtMsg->noteList);
+        }
+        else
+        {
+          //si la note source etait une note automatique
+          pUpdtMsg->noteList.push_back(i_oldNoteId);
+        }
+        printf("Vers note auto : suppression ");
+        printNoteList(pUpdtMsg->noteList);
+        printf("\n");
+        if(! qsend(Context::getInstance()._configManagerQueue, msg))
+        {
+          delete pUpdtMsg;
+        }
+
+        //on va vers une note automatique
+
+        msg.id = MID_ADD_ITEM_NOTE_MAPPING;
+        pUpdtMsg = new SUpdateMsg;
+        pUpdtMsg->noteList.push_back(i_newNoteId);
+        pUpdtMsg->itemIndex = Context::getInstance()._itemEditIndex;
+        msg.u.pData = pUpdtMsg;
+        printf("Vers note auto : ajout ");
+        printNoteList(pUpdtMsg->noteList);
+        printf("\n");
+        if(! qsend(Context::getInstance()._configManagerQueue, msg))
+        {
+          delete pUpdtMsg;
+        }
+      }
+      else
+      {
+        QMessage msg;
+        msg.id = MID_DELETE_ITEM_NOTE_MAPPING;
+        SUpdateMsg* pUpdtMsg = new SUpdateMsg;
+        pUpdtMsg->itemIndex = Context::getInstance()._itemEditIndex;
+        msg.u.pData = pUpdtMsg;
+
+        //si on quitte une note definie
+        if(i_oldNoteNode)
+        {
+          printf("Quitter %s\n", i_oldNoteNode.attribute("id").as_string());
+          Context::getInstance().findNote(i_oldNoteNode.attribute("id").as_string(), pUpdtMsg->noteList);
+        }
+        else
+        {
+          //si on quitte une note automatique
+          printf("Quitter la note auto %02X\n", i_oldNoteId);
+          pUpdtMsg->noteList.push_back(i_oldNoteId);
+        }
+        printf("Vers note definie %s : suppression ", i_newNoteName.c_str());
+        printNoteList(pUpdtMsg->noteList);
+        printf("\n");
+        if(! qsend(Context::getInstance()._configManagerQueue, msg))
+        {
+          delete pUpdtMsg;
+        }
+
+        //on va vers une note definie
+
+        msg.id = MID_ADD_ITEM_NOTE_MAPPING;
+        pUpdtMsg = new SUpdateMsg;
+        Context::getInstance().findNote(i_newNoteName, pUpdtMsg->noteList);
+        pUpdtMsg->itemIndex = Context::getInstance()._itemEditIndex;
+        msg.u.pData = pUpdtMsg;
+        printf("Vers note definie %s : ajout ", i_newNoteName.c_str());
+        printNoteList(pUpdtMsg->noteList);
+        printf("\n");
+        if(! qsend(Context::getInstance()._configManagerQueue, msg))
+        {
+          delete pUpdtMsg;
+        }
+      }
+    }
+
+    void ProgPageState::handleData(const ParamValue& i_field)
+    {
+      if(i_field.type == SC_BTN_STATUS)
+      {
+        if( i_field.index == BTN_ESC && i_field.u8 == BTN_PRESSED)
+        {
+          clearAllItems();
+          setParentState(IhmStateMachine::ISM_KIT_PAGE);
+        }
+        //cas particulier de la gestion de la selection dans la zone a defilement
+        else if(_groups.size() != 0 && _selectedItemID >= P_FIRST_GROUP_ITEM && (i_field.index == BTN_RIGHT || i_field.index == BTN_LEFT) && i_field.u8 == BTN_PRESSED && _selectionList.size() != 0)
+        {
+          //il faut scroller vers le haut ou quitter le premier
+          if(i_field.index == BTN_LEFT && _selectedItemID == _groups[0].itemIndexMap[_groups[0].pFile])
+          {
+            //il faut quitter le premier
+            if(_firstLogicalGroup == 0)
+            {
+              selectItem(P_NOTE_NAME);
+            }
+            //il faut scroller vers le haut
+            else
+            {
+              //scroller vers le haut
+              int32_t newIndex = -1 - updateGroupDisplay(false);
+
+              //selectionner ce qu'il faut : le volume du premier
+              selectItem(_groups[newIndex].itemIndexMap[_groups[newIndex].pVol]);
+            }
+          }
+          //il faut scroller vers le bas ou quitter le dernier
+          else if(i_field.index == BTN_RIGHT && _selectedItemID == _groups[_groupLastIndex].itemIndexMap[_groups[_groupLastIndex].pVol])
+          {
+            //il faut quitter le dernier
+            if(_firstLogicalGroup == _highestFirstLogicalGroup)
+            {
+              selectItem(P_TITLE);
+              resetGroupDisplay();
+            }
+            //il faut scroller vers le bas
+            else
+            {
+              //scroller vers le bas
+              int32_t newIdx  = GROUP_MAX_COUNT - updateGroupDisplay(true);
+
+              //selectionner ce qu'il faut : le fichier du dernier
+              selectItem(_groups[newIdx].itemIndexMap[_groups[newIdx].pFile]);
+            }
+          }
+          else
+          {
+            //selection sans defilement
+
+            int32_t groupID = (_selectedItemID - P_FIRST_GROUP_ITEM) / GROUP_SIZE;
+            SGroup& grp     = _groups[groupID];
+
+            if(i_field.index == BTN_RIGHT)
+            {
+              if(_selectedItemID == grp.itemIndexMap[grp.pVol])
+              {
+                //on est sur le volume : selectionner le fichier de la ligne suivante
+                SGroup& nextGrp = _groups[groupID + 1];
+                selectItem(nextGrp.itemIndexMap[nextGrp.pFile]);
+              }
+              else
+              {
+                //selectionner le suivant
+                selectItem(_selectedItemID + 1);
+              }
+            }
+            else if(i_field.index == BTN_LEFT)
+            {
+              if(_selectedItemID == grp.itemIndexMap[grp.pFile])
+              {
+                //on doit etre sur le fichier : on selectionne le volume de la ligne precedente
+                SGroup& nextGrp = _groups[groupID - 1];
+                selectItem(nextGrp.itemIndexMap[nextGrp.pVol]);
+              }
+              else
+              {
+                //selectionner le suivant
+                selectItem(_selectedItemID - 1);
+              }
+            }
+          }
+        }
+        else if(manageSelection(i_field) == false)
+        {
+          switch(_selectedItemID)
+          {
+            case P_TITLE:
+              if((i_field.index == BTN_PLUS || i_field.index == BTN_MINUS) && i_field.u8 == BTN_PRESSED)
+              {
+                //il faut effacer les elements
+                clearAllItems();
+
+                //changer de page
+                if(i_field.index == BTN_PLUS)
+                {
+
+                }
+                else
+                {
+                  setParentState(IhmStateMachine::ISM_KIT_PAGE);
+                }
+              }
+              break;
+
+            case P_NEW_SOUND:
+              if(i_field.index == BTN_ENTER && i_field.u8 == BTN_PRESSED)
+              {
+                _creatingNewSound = true;
+                Context::getInstance()._selectedFile.clear();
+                Context::getInstance()._browsePath = SOUNDS_BASE_DIR;
+                Context::getInstance()._sourcePageIndex = IhmStateMachine::ISM_PROG_PAGE;
+                clearAllItems();
+                setParentState(IhmStateMachine::ISM_FILE_BROWSER);
+              }
+              break;
+
+            case P_FADE_DURATION:
+              if((i_field.index == BTN_PLUS || i_field.index == BTN_MINUS) && (i_field.u8 == BTN_PUSH || i_field.u8 == BTN_MID_REPEAT || i_field.u8 == BTN_LONG_REPEAT))
+              {
+                float modifier = 0.01f;
+                if(i_field.u8 == BTN_MID_REPEAT)
+                {
+                  modifier = 0.02f;
+                }
+                else if(i_field.u8 == BTN_LONG_REPEAT)
+                {
+                  modifier = 0.05f;
+                }
+
+                if(i_field.index == BTN_PLUS)
+                {
+                  Context::getInstance()._itemEditFadeDuration += modifier;
+                  if(Context::getInstance()._itemEditFadeDuration > 9.99f)
+                  {
+                    Context::getInstance()._itemEditFadeDuration = 9.99f;
+                  }
+                }
+                else
+                {
+                  Context::getInstance()._itemEditFadeDuration -= modifier;
+
+                  if(Context::getInstance()._itemEditFadeDuration < 0.0f)
+                  {
+                    Context::getInstance()._itemEditFadeDuration = 0.0f;
+                  }
+                }
+
+                std::ostringstream ostrFade;
+                ostrFade.width(3);
+                ostrFade << (int)(Context::getInstance()._itemEditFadeDuration * 100.0f + 0.5f);
+                updateText(P_FADE_DURATION, ostrFade.str());
+
+                //mettre a jour le XML
+                if(!Context::getInstance()._itemEditNode.attribute("fade_duration"))
+                {
+                  Context::getInstance()._itemEditNode.append_attribute("fade_duration").set_value(Context::getInstance()._itemEditFadeDuration);
+                }
+                else
+                {
+                  Context::getInstance()._itemEditNode.attribute("fade_duration").set_value(Context::getInstance()._itemEditFadeDuration);
+                }
+
+                //mettre a jour le kit
+                sendUpdtMsgFloat(MID_UPDATE_SIMPLE_INSTRUMENT_FADE_DURATION, Context::getInstance()._itemEditIndex, Context::getInstance()._itemEditFadeDuration);
+
+                launchComm();
+              }
+              break;
+
+            case P_NOTE_ID:
+              if((i_field.index == BTN_PLUS || i_field.index == BTN_MINUS) && (i_field.u8 == BTN_PUSH || i_field.u8 == BTN_LONG_REPEAT || i_field.u8 == BTN_MID_REPEAT ))
+              {
+                uint8_t oldNoteId = Context::getInstance()._itemEditNoteId;
+                if(i_field.index == BTN_PLUS)
+                {
+                  Context::getInstance()._itemEditNoteId++;
+                }
+                else
+                {
+                  Context::getInstance()._itemEditNoteId--;
+                }
+
+                std::string newNote = Context::getInstance().findNote(Context::getInstance()._itemEditNoteId);
+
+                //noeud de la note courante
+                pugi::xml_node curNoteNode = Context::getInstance().findNoteNode(Context::getInstance()._itemEditNoteStrId);
+
+                std::string strId;
+                updateNote(curNoteNode, oldNoteId, newNote, Context::getInstance()._itemEditNoteId, strId);
+                Context::getInstance()._itemEditNoteStrId = newNote;
+
+                updateText(P_NOTE_NAME, newNote);
+                updateText(P_NOTE_ID, strId);
+                launchComm();
+              }
+              break;
+
+            case P_NOTE_NAME:
+              if((i_field.index == BTN_PLUS || i_field.index == BTN_MINUS) && i_field.u8 == BTN_PRESSED)
+              {
+                pugi::xml_node curNoteNode = Context::getInstance().findNoteNode(Context::getInstance()._itemEditNoteStrId);
+                pugi::xml_node oldNode     = curNoteNode;
+                uint8_t oldNoteId          = Context::getInstance()._itemEditNoteId;
+
+                if(curNoteNode)
+                {
+                  printf("Noeud note trouve %s (%s)\n", curNoteNode.attribute("id").as_string(), Context::getInstance()._itemEditNoteStrId.c_str());
+
+                  if(i_field.index == BTN_PLUS)
+                  {
+                    curNoteNode = curNoteNode.next_sibling("note");
+                  }
+                  else
+                  {
+                    curNoteNode = curNoteNode.previous_sibling("note");
+                    if(!curNoteNode)
+                    {
+                      curNoteNode = *(--(Context::getInstance()._notesNode.children("note").end()));
+                    }
+                  }
+                }
+                else
+                {
+                  printf("Noeud note non trouve : %s\n", Context::getInstance()._itemEditNoteStrId.c_str());
+                }
+
+                if(!curNoteNode)
+                {
+                  curNoteNode = Context::getInstance()._notesNode.child("note");
+                }
+                printf("Noeud note cible %s\n", curNoteNode.attribute("id").as_string());
+
+                if(curNoteNode && curNoteNode.attribute("id"))
+                {
+                  Context::getInstance()._itemEditNoteStrId = curNoteNode.attribute("id").as_string();
+                  NoteList notes;
+                  Context::getInstance().findNote(Context::getInstance()._itemEditNoteStrId, notes);
+                  if(notes.size() != 0)
+                  {
+                    Context::getInstance()._itemEditNoteId = notes.front();
+                  }
+                  else
+                  {
+                    Context::getInstance()._itemEditNoteId = 0xFF;
+                  }
+
+                  std::ostringstream ostr;
+                  ostr.width(2);
+                  ostr.fill('0');
+                  ostr << std::hex << std::uppercase << (int)Context::getInstance()._itemEditNoteId;
+                  printf("Note name %02X '%s'\n", Context::getInstance()._itemEditNoteId, ostr.str().c_str());
+
+                  std::string strId;
+                  updateNote(oldNode, oldNoteId, Context::getInstance()._itemEditNoteStrId, Context::getInstance()._itemEditNoteId, strId);
+
+                  updateText(P_NOTE_NAME, Context::getInstance()._itemEditNoteStrId);
+                  updateText(P_NOTE_ID, ostr.str());
+                  launchComm();
+                }
+              }
+              break;
+
+            default:
+              if(_selectedItemID >= P_FIRST_GROUP_ITEM)
+              {
+                int32_t groupId = (_selectedItemID - P_FIRST_GROUP_ITEM) / GROUP_SIZE;
+
+                if(groupId < (int32_t)_groups.size() && _groups[groupId].pLogicalGroup != NULL)
+                {
+                  SGroup& grp = _groups[groupId];
+                  SLogicalGroup& logicalGroup = *grp.pLogicalGroup;
+                  if((i_field.index == BTN_PLUS || i_field.index == BTN_MINUS))
+                  {
+                    Text* pText;
+                    int32_t* pNewVal = NULL;
+                    std::string attributeName;
+                    std::ostringstream ostr;
+                    int32_t maxValue = 255;
+                    QMessage msg;
+                    if(_selectedItemID == grp.itemIndexMap[grp.pMax])
+                    {
+                      ostr.width(2);
+                      ostr.fill('0');
+                      ostr << std::hex << std::uppercase;
+                      pText         = grp.pMax;
+                      pNewVal       = &logicalGroup.max;
+                      attributeName = "max";
+                      msg.id = MID_UPDATE_INSTRUMENT_SOUND_MAX;
+                    }
+                    else if(_selectedItemID == grp.itemIndexMap[grp.pMin])
+                    {
+                      ostr.width(2);
+                      ostr.fill('0');
+                      ostr << std::hex << std::uppercase;
+                      pText         = grp.pMin;
+                      pNewVal       = &logicalGroup.min;
+                      attributeName = "min";
+                      msg.id = MID_UPDATE_INSTRUMENT_SOUND_MIN;
+                    }
+                    else if(_selectedItemID == grp.itemIndexMap[grp.pVol])
+                    {
+                      maxValue = 100;
+                      ostr.width(3);
+                      pText         = grp.pVol;
+                      pNewVal       = &logicalGroup.vol;
+                      attributeName = "volume";
+                      msg.id = MID_UPDATE_INSTRUMENT_SOUND_VOL;
+                    }
+                    if(pText != NULL && pNewVal != NULL)
+                    {
+                      int modifier = 0;
+                      if(i_field.u8 == BTN_PUSH)
+                      {
+                        modifier = 1;
+                      }
+                      else if(i_field.u8 == BTN_MID_REPEAT)
+                      {
+                        modifier = 2;
+                      }
+                      else if(i_field.u8 == BTN_LONG_REPEAT)
+                      {
+                        modifier = 5;
+                      }
+
+                      if(i_field.index == BTN_MINUS)
+                      {
+                        modifier *= -1;
+                      }
+
+                      *pNewVal += modifier;
+                      if(*pNewVal > maxValue)
+                      {
+                        *pNewVal = maxValue;
+                      }
+                      else if(*pNewVal < 0)
+                      {
+                        *pNewVal = 0;
+                      }
+
+                      ostr << *pNewVal;
+                      updateText(*pText, ostr.str());
+
+                      //mise a jour de l'attribut XML
+                      if(logicalGroup.xmlNode)
+                      {
+                        SUpdateMsg* pUpdtMsg = new SUpdateMsg;
+
+                        if(_selectedItemID == grp.itemIndexMap[grp.pVol])
+                        {
+                          float fValue = std::min(*pNewVal * 0.01f, 1.0f);
+                          pUpdtMsg->u1.f = fValue;
+                          logicalGroup.xmlNode.attribute(attributeName.c_str()).set_value(fValue);
+                        }
+                        else
+                        {
+                          ostr.str("0x");
+                          ostr << *pNewVal;
+                          logicalGroup.xmlNode.attribute(attributeName.c_str()).set_value(ostr.str().c_str());
+                          pUpdtMsg->u1.i32 = *pNewVal;
+                        }
+
+                        pUpdtMsg->itemIndex  = Context::getInstance()._itemEditIndex;
+                        pUpdtMsg->soundIndex = groupId + _firstLogicalGroup;
+                        msg.u.pData = (void*)pUpdtMsg;
+
+                        if(! qsend(Context::getInstance()._configManagerQueue, msg))
+                        {
+                          delete pUpdtMsg;
+                        }
+                      }
+                      else
+                      {
+                        printf("Noeud XML invalide\n");
+                      }
+                    }
+
+                    launchComm();
+                  }
+                  else if(i_field.index == BTN_ENTER && i_field.u8 == BTN_PRESSED)
+                  {
+                    if(_selectedItemID == grp.itemIndexMap[grp.pFile])
+                    {
+                      std::string::size_type pos = grp.pLogicalGroup->file.rfind("/");
+
+                      if(pos != std::string::npos)
+                      {
+                        _selectedItem = groupId + _firstLogicalGroup;
+                        Context::getInstance()._browsePath      = grp.pLogicalGroup->file.substr(0, pos);
+                        Context::getInstance()._selectedFile    = grp.pLogicalGroup->file.substr(pos + 1);
+                        //cette page source
+                        Context::getInstance()._sourcePageIndex = IhmStateMachine::ISM_PROG_PAGE;
+                        clearAllItems();
+                        setParentState(IhmStateMachine::ISM_FILE_BROWSER);
+                        launchComm();
+                      }
+                    }
+                  }
+                  else if(i_field.index == BTN_ESC && i_field.u8 == BTN_LONG_PRESSED)
+                  {
+                    int32_t selSound = groupId + _firstLogicalGroup;
+                    printf("suppression du son %d\n", selSound);
+
+                    sendUpdtMsgFloat(MID_DELETE_SOUND_SIMPLE_INSTRUMENT, Context::getInstance()._itemEditIndex, 0.0f, selSound);
+
+
+                    Context::getInstance()._itemEditNode.child("sounds").remove_child(_logicalGroups[selSound].xmlNode);
+
+                    selectItem(NO_SELECTION);
+
+                    _logicalGroups.erase(_logicalGroups.begin() + selSound);
+
+                    if(_highestFirstLogicalGroup != 0)
+                    {
+                      _highestFirstLogicalGroup--;
+
+                      int32_t newFirst = std::min(_firstLogicalGroup, _highestFirstLogicalGroup);
+
+                      if(newFirst != _firstLogicalGroup)
+                      {
+                        _firstLogicalGroup = newFirst;
+                        applyPagePosition();
+                      }
+                    }
+                    else
+                    {
+                      if(_groups.size() != 0)
+                      {
+                        updateText(*_groups.back().pFile, "");
+                        updateText(*_groups.back().pMax, "");
+                        updateText(*_groups.back().pMin, "");
+                        updateText(*_groups.back().pVol, "");
+
+                        _allItemsMap.erase(_groups.back().itemIndexMap[_groups.back().pFile]);
+                        _allItemsMap.erase(_groups.back().itemIndexMap[_groups.back().pMax]);
+                        _allItemsMap.erase(_groups.back().itemIndexMap[_groups.back().pMin]);
+                        _allItemsMap.erase(_groups.back().itemIndexMap[_groups.back().pVol]);
+                        _allItemsMap.erase(_groups.back().itemIndexMap[_groups.back().pArea]);
+
+                        //supprimer le dernier groupe et ses elements
+                        int nItemsToDelete = GROUP_SIZE;
+
+                        for(int i = _specItems.size() - nItemsToDelete ; i < nItemsToDelete ; i++)
+                        {
+                          delete _specItems[i];
+                        }
+                        _specItems.erase(_specItems.end()-nItemsToDelete, _specItems.end());
+
+
+                        _groups.pop_back();
+                        _groupLastIndex--;
+                      }
+                      _firstLogicalGroup = 0;
+                      rebuildSelectionList();
+                      applyPagePosition();
+                    }
+
+                    if(groupId == 0)
+                    {
+                      if(_logicalGroups.size() == 0)
+                      {
+                        selectItem(NO_SELECTION);
+                      }
+                      else
+                      {
+                        printf("Sel 0\n");
+                        selectItem(_groups[0].itemIndexMap[_groups[0].pFile]);
+                      }
+                    }
+                    else
+                    {
+                      printf("Sel %d\n", groupId - 1);
+                      selectItem(_groups[groupId - 1].itemIndexMap[_groups[groupId - 1].pFile]);
+                    }
+                    launchComm();
+                  }
+                }
+              }
+              break;
+          }
+        }
+      }
+    }
+
+    void ProgPageState::clearGroups()
+    {
+      //supprimer les groupes et leurs elements
+      //on sait qu'ils sont en fin de liste
+      int nItemsToDelete = _groups.size() * GROUP_SIZE;
+
+      for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
+      {
+        ItemIndexMap& map = it->itemIndexMap;
+        for(ItemIndexMap::iterator itMap = map.begin() ; itMap != map.end() ; ++itMap)
+        {
+          _allItemsMap.erase(itMap->second);
+        }
+      }
+
+      for(int i = _specItems.size() - nItemsToDelete ; i < nItemsToDelete ; i++)
+      {
+        delete _specItems[i];
+      }
+      _specItems.erase(_specItems.end()-nItemsToDelete, _specItems.end());
+      _groups.clear();
+
+      _logicalGroups.clear();
+    }
+
+    void ProgPageState::appendGroup()
+    {
+      int index = P_FIRST_GROUP_ITEM + _groups.size() * GROUP_SIZE;
+      uint8_t y = GROUP_START_Y + GROUP_SPACING * _groups.size();
+      _groups.push_back(SGroup(new SelectArea(10, y, 100, 15),
+                               new Text( 7,      y, 150,  8, false, "", 1, 0, 0, 0), //chemin
+                               new Text( 7, y + 11,  12,  7, false, "", 1, 0, 0, 0), //min
+                               new Text(25, y + 11,  12,  7, false, "", 1, 0, 0, 0), //max
+                               new Text(40, y + 11,  20,  7, false, "", 1, 0, 0, 0)  //volume
+                               ));
+      _groupLastIndex = _groups.size() - 1;
+
+      SGroup& grp       = _groups.back();
+      grp.pLogicalGroup = NULL;
+
+
+      //creation de la map des index (dans les 2 sens)
+      grp.itemIndexMap.insert(ItemIndexPair(grp.pArea, index++));
+      grp.itemIndexMap.insert(ItemIndexPair(grp.pFile, index++));
+      grp.itemIndexMap.insert(ItemIndexPair(grp.pMin,  index++));
+      grp.itemIndexMap.insert(ItemIndexPair(grp.pMax,  index++));
+      grp.itemIndexMap.insert(ItemIndexPair(grp.pVol,  index++));
+
+      //ajouter les items
+      addItem(grp.itemIndexMap[grp.pArea], grp.pArea);
+      addItem(grp.itemIndexMap[grp.pFile], grp.pFile);
+      addItem(grp.itemIndexMap[grp.pMin],  grp.pMin);
+      addItem(grp.itemIndexMap[grp.pMax],  grp.pMax);
+      addItem(grp.itemIndexMap[grp.pVol],  grp.pVol);
+
+      //et on dessine le tout
+      drawItem(*grp.pFile, false);
+      drawItem(*grp.pMin,  false);
+      drawItem(*grp.pMax,  false);
+      drawItem(*grp.pVol,  false);
+    }
+
+    void ProgPageState::appendGroup(pugi::xml_node i_node)
+    {
+      std::string file = "nofile";
+      if(i_node.attribute("file"))
+      {
+        file = i_node.attribute("file").as_string();
+      }
+
+      uint32_t min = 0;
+      if(i_node.attribute("min"))
+      {
+        min = i_node.attribute("min").as_uint();
+      }
+
+      uint32_t max = 255;
+      if(i_node.attribute("max"))
+      {
+        max = i_node.attribute("max").as_uint();
+      }
+
+      float vol = 1.0f;
+      if(i_node.attribute("volume"))
+      {
+        vol = i_node.attribute("volume").as_float();
+      }
+
+      _logicalGroups.push_back(SLogicalGroup(file, min, max, (int)((vol * 100.0f) + 0.5f), i_node));
+
+      if(_groups.size() < GROUP_MAX_COUNT)
+      {
+        appendGroup();
+        _highestFirstLogicalGroup = 0;
+      }
+      else
+      {
+        _highestFirstLogicalGroup = _logicalGroups.size() - GROUP_MAX_COUNT;
+      }
+    }
+
+    void ProgPageState::rebuildSelectionList()
+    {
+      int32_t oldSelId    = _selectedItemID;
+
+      //deselectionner
+      selectItem(NO_SELECTION);
+
+      _selectionList.clear();
+      _selectionList.push_back(P_TITLE);
+      _selectionList.push_back(P_ITEM_NAME);
+      _selectionList.push_back(P_NEW_SOUND);
+      _selectionList.push_back(P_FADE_DURATION);
+      _selectionList.push_back(P_NOTE_ID);
+      _selectionList.push_back(P_NOTE_NAME);
+
+      for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
+      {
+        _selectionList.push_back(it->itemIndexMap[it->pFile]);
+        _selectionList.push_back(it->itemIndexMap[it->pMin]);
+        _selectionList.push_back(it->itemIndexMap[it->pMax]);
+        _selectionList.push_back(it->itemIndexMap[it->pVol]);
+      }
+
+      //reselectionner le meme ID
+      selectItem(oldSelId);
+    }
+
+    void ProgPageState::updateItem(SGroup& io_grp, SLogicalGroup& io_logicalGrp)
+    {
+      std::string dispPath = io_logicalGrp.file;
+      if(dispPath.find(SOUNDS_BASE_DIR) == 0)
+      {
+        dispPath = dispPath.substr(strlen(SOUNDS_BASE_DIR));
+      }
+      updateText(io_grp.itemIndexMap[io_grp.pFile], limitPathSize(dispPath, GROUP_FILE_MAX_LEN));
+
+      std::ostringstream ostr;
+      ostr.width(2);
+      ostr.fill('0');
+
+      ostr << std::hex << std::uppercase << std::right << io_logicalGrp.min;
+      updateText(io_grp.itemIndexMap[io_grp.pMin],  ostr.str());
+
+      ostr.str("");
+      ostr << std::hex << std::uppercase << std::right << io_logicalGrp.max;
+      updateText(io_grp.itemIndexMap[io_grp.pMax],  ostr.str());
+
+      ostr.str("");
+      ostr.width(3);
+      ostr.fill(' ');
+      ostr << std::dec << std::right << io_logicalGrp.vol;
+      updateText(io_grp.itemIndexMap[io_grp.pVol],  ostr.str());
+
+      io_grp.pLogicalGroup = &io_logicalGrp;
+    }
+
+    void ProgPageState::applyPagePosition()
+    {
+      if(_groups.size() != 0)
+      {
+        int32_t i = _firstLogicalGroup;
+        for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
+        {
+          updateItem(*it, _logicalGroups[i]);
+          i++;
+        }
+        launchComm();
+      }
+    }
+
+    void ProgPageState::resetGroupDisplay()
+    {
+      if(_groups.size() != 0)
+      {
+        _firstLogicalGroup = 0;
+
+        applyPagePosition();
+      }
+    }
+
+    int32_t ProgPageState::updateGroupDisplay(bool i_scrollDown)
+    {
+      int32_t oldPos = _firstLogicalGroup;
+      if(_groups.size() != 0)
+      {
+        if(i_scrollDown)
+        {
+          _firstLogicalGroup = std::min(_firstLogicalGroup + GROUP_MAX_COUNT, _highestFirstLogicalGroup);
+        }
+        else
+        {
+          if(_firstLogicalGroup >= GROUP_MAX_COUNT)
+          {
+            _firstLogicalGroup -= GROUP_MAX_COUNT;
+          }
+          else
+          {
+            _firstLogicalGroup = 0;
+          }
+        }
+
+        int32_t i = _firstLogicalGroup;
+        for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
+        {
+          updateItem(*it, _logicalGroups[i]);
+          i++;
+        }
+
+        updateScrollBar(P_SCROLLBAR, _logicalGroups.size(), GROUP_MAX_COUNT, _firstLogicalGroup);
+
+        launchComm();
+      }
+
+      return (int32_t)_firstLogicalGroup - oldPos;
+    }
+
+    void ProgPageState::updateHeader()
+    {
+      if(Context::getInstance()._itemEditNode)
+      {
+        Context::getInstance()._itemEditNoteStrId = Context::getInstance()._itemEditNode.attribute("noteid").as_string();
+        NoteList notes;
+        Context::getInstance().findNote(Context::getInstance()._itemEditNoteStrId, notes);
+        if(notes.size() != 0)
+        {
+          Context::getInstance()._itemEditNoteId = notes.front();
+        }
+        else
+        {
+          Context::getInstance()._itemEditNoteId = 0xFF;
+        }
+
+        if(Context::getInstance()._itemEditNode && Context::getInstance()._itemEditNode.attribute("fade_duration"))
+        {
+          Context::getInstance()._itemEditFadeDuration = Context::getInstance()._itemEditNode.attribute("fade_duration").as_float();
+        }
+        else
+        {
+          Context::getInstance()._itemEditFadeDuration = 0.0f;
+        }
+
+        std::ostringstream ostrNoteCode;
+        ostrNoteCode.width(2);
+        ostrNoteCode.fill('0');
+
+        std::ostringstream ostrFade;
+        ostrFade.width(3);
+
+        updateText(P_ITEM_NAME, Context::getInstance()._itemEditNode.attribute("name").as_string());
+
+        ostrNoteCode << std::hex << std::uppercase << (int)Context::getInstance()._itemEditNoteId;
+        updateText(P_NOTE_ID, ostrNoteCode.str());
+
+        updateText(P_NOTE_NAME, Context::getInstance()._itemEditNoteStrId);
+        updateText(P_HIT_VELOCITY, "..");
+
+        ostrFade << (int)(Context::getInstance()._itemEditFadeDuration * 100.0f + 0.5f);
+        updateText(P_FADE_DURATION, ostrFade.str());
+      }
+    }
+
+    bool ProgPageState::setNewSound(uint32_t i_nodeId, SLogicalGroup& i_loGrp)
+    {
+      bool success = true;
+      //commencer par le noeud XML
+      std::string oldFile = i_loGrp.xmlNode.attribute("file").as_string();
+      i_loGrp.xmlNode.attribute("file").set_value(i_loGrp.file.c_str());
+
+      //creer le nouveau son
+      SoundItem* pSndItem = new SoundItem;
+      if(pSndItem->load(i_loGrp.file.c_str()))
+      {
+        std::ostringstream ostr;
+        ostr << Context::getInstance()._itemEditNode.attribute("name").as_string() << "_" << i_nodeId;
+        SoundItemAutoPtr sndItemAPtr(pSndItem);
+        SimpleSoundPlayer* pPlayer = new SimpleSoundPlayer(ostr.str(), sndItemAPtr, T_NORMAL, Context::getInstance()._itemEditFadeDuration);
+        pPlayer->_minVelocity = i_loGrp.min;
+        pPlayer->_maxVelocity = i_loGrp.max;
+
+        if(!sendUpdtMsgPtr(MID_UPDATE_SOUND_SIMPLE_INSTRUMENT, Context::getInstance()._itemEditIndex, (void*)pPlayer, i_nodeId))
+        {
+          delete pSndItem;
+        }
+      }
+      else
+      {
+        delete pSndItem;
+        i_loGrp.xmlNode.attribute("file").set_value(oldFile.c_str());
+        success = false;
+      }
+
+      return success;
+    }
+
+    void ProgPageState::onPageExit()
+    {
+      clearGroups();
+    }
+  };
+
+} /* namespace ISM */

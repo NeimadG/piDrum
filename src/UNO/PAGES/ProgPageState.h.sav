@@ -1,0 +1,107 @@
+/*
+ * ProgPageState.h
+ *
+ *  Created on: 16 déc. 2016
+ *      Author: NEi-PC7
+ */
+
+#ifndef SRC_UNO_PAGES_PROGPAGESTATE_H_SAV_
+#define SRC_UNO_PAGES_PROGPAGESTATE_H_SAV_
+
+#include "UnoBaseState.h"
+#include "../../Context.h"
+
+namespace ISM
+{
+  namespace PROG
+  {
+    class ProgPageState : public UnoBaseState
+    {
+      private:
+        struct SLogicalGroup
+        {
+            std::string     file;
+            int32_t         min;
+            int32_t         max;
+            int32_t         vol;
+            pugi::xml_node  xmlNode;
+
+            SLogicalGroup(std::string i_file, int32_t i_min, int32_t i_max, int32_t i_vol, pugi::xml_node i_node):
+              file(i_file), min(i_min), max(i_max), vol(i_vol), xmlNode(i_node){}
+        };
+
+        typedef std::map<ItemBase*, int32_t> ItemIndexMap;
+        typedef std::pair<ItemBase*, int32_t> ItemIndexPair;
+        struct SGroup
+        {
+          SelectArea*     pArea;
+          Text*           pFile;
+          Text*           pMin;
+          Text*           pMax;
+          Text*           pVol;
+          ItemIndexMap    itemIndexMap;
+          SLogicalGroup*  pLogicalGroup;
+
+          SGroup(SelectArea* i_pArea, Text* i_pFile, Text* i_pMin, Text* i_pMax, Text* i_pVol):
+            pArea(i_pArea),
+            pFile(i_pFile),
+            pMin(i_pMin),
+            pMax(i_pMax),
+            pVol(i_pVol),
+            pLogicalGroup(NULL){}
+        };
+        typedef std::vector<SGroup> Groups;
+        typedef std::vector<SLogicalGroup> LogicalGroups;
+      public:
+        enum EParams
+        {
+          P_TITLE = CI_NUMBER,
+          P_DELETE,
+          P_NEW_SOUND,
+          P_ITEM_NAME,
+          P_NOTE_NAME,
+          P_NOTE_ID,
+          P_HIT_VELOCITY,
+          P_FADE_DURATION,
+          P_SCROLLBAR,
+
+          P_FIRST_GROUP_ITEM,
+        };
+
+      private:
+        Groups        _groups;
+        uint32_t      _groupLastIndex;
+        LogicalGroups _logicalGroups;
+        int32_t       _firstLogicalGroup;
+        int32_t       _highestFirstLogicalGroup;
+        int32_t       _selectedItem;
+        bool          _creatingNewSound;
+
+      public:
+        ProgPageState(StateMachine* i_parentState);
+        virtual ~ProgPageState();
+
+      private:
+        void appendGroup();
+        void appendGroup(pugi::xml_node i_node);
+        void clearGroups();
+        void rebuildSelectionList();
+        void resetGroupDisplay();
+        int32_t updateGroupDisplay(bool i_scrollDown);
+        void applyPagePosition();
+        void updateItem(SGroup& io_grp, SLogicalGroup& io_logicalGrp);
+        void updateHeader();
+        bool setNewSound(uint32_t i_nodeId, SLogicalGroup& i_loGrp);
+
+        void updateNote(pugi::xml_node i_oldNoteNode, uint8_t i_oldNoteId, std::string& i_newNoteName, uint8_t i_newNoteId, std::string& o_strId);
+
+      protected:
+        virtual void handleData(const ParamValue& i_field);
+
+        virtual void onPageEntry();
+        virtual void onPageExit();
+    };
+  };
+};
+
+#endif /* SRC_UNO_PAGES_MAINPAGESTATE_H_ */
