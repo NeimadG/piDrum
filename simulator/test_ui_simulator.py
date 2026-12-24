@@ -1,0 +1,263 @@
+"""Headless tests for the UI simulator protocol and drawing commands."""
+
+from __future__ import annotations
+
+import json
+import logging
+import queue
+import socket
+import tempfile
+import unittest
+from pathlib import Path
+
+from simulator import ui_simulator as ui
+
+
+def make_frame(payload: bytes) -> bytes:
+    return ui.MAGIC + bytes((5 + len(payload),)) + payload
+
+
+def receive_exact(connection: socket.socket, length: int) -> bytes:
+    result = bytearray()
+    while len(result) < length:
+        chunk = connection.recv(length - len(result))
+        if not chunk:
+            raise AssertionError("connection closed before a complete frame arrived")
+        result.extend(chunk)
+    return bytes(result)
+
+
+class ParserAndProcessorTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.logger = logging.getLogger(f"test-ui-{id(self)}")
+        self.logger.addHandler(logging.NullHandler())
+        self.commands = []
+        self.processor = ui.ProtocolProcessor(ui.DEFAULT_FONTS, self.commands.append, self.logger)
+        self.parser = ui.FrameParser(self.logger)
+
+    def process(self, payload: bytes) -> None:
+        self.processor.process_frame(make_frame(payload))
+
+    def test_partial_and_coalesced_frames_include_large_frames(self) -> None:
+        first = make_frame(bytes((ui.SC_BACKGROUND, 10, 20, 30)))
+        text = b"A" * 100
+        second = make_frame(bytes((ui.SC_TEXT, 2, 3, len(text), len(text))) + text)
+        self.assertGreater(len(second), 59)
+        stream = first + second
+
+        frames = []
+        for value in stream:
+            frames.extend(self.parser.feed(bytes((value,))))
+        self.assertEqual(frames, [first, second])
+        for frame in frames:
+            self.processor.process_frame(frame)
+
+        self.assertEqual(self.commands[0].operation, "background")
+        self.assertEqual(self.commands[-1].values[2], "A" * 100)
+
+    def test_resynchronizes_garbage_and_invalid_length(self) -> None:
+        valid = make_frame(bytes((ui.SC_NOFILL,)))
+        stream = b"garbage" + ui.MAGIC + b"\x04xx" + valid
+        frames = []
+        for index in range(len(stream)):
+            frames.extend(self.parser.feed(stream[index:index + 1]))
+        self.assertEqual(frames, [valid])
+
+    def test_envelope_error_cancels_partial_text_in_stream_order(self) -> None:
+        start = make_frame(bytes((ui.SC_TEXT, 0, 0, 4, 1)) + b"a")
+        invalid_length = ui.MAGIC + b"\x04"
+        continuation = make_frame(bytes((ui.SC_TEXT_CONTINUE, 3)) + b"bcd")
+
+        # Process the ordered events just as NetworkServer does.  In particular,
+        # the continuation must not complete the string started before the bad
+        # envelope, even when all bytes arrive in one TCP read.
+        for kind, value in self.parser.feed_events(start + invalid_length + continuation):
+            if kind == "error":
+                self.processor.partial_text = None
+            else:
+                self.processor.process_frame(value)
+
+        self.assertIsNone(self.processor.partial_text)
+        self.assertFalse(any(command.operation == "text" for command in self.commands))
+
+    def test_drawing_state_and_zero_sized_rectangle(self) -> None:
+        self.process(bytes((ui.SC_NOFILL, ui.SC_RECT, 1, 2, 3, 4)))
+        rect = self.commands[-1]
+        self.assertFalse(rect.values[4])
+        self.assertTrue(rect.values[6])
+
+        self.process(bytes((ui.SC_FILLCOLOR, 4, 5, 6, ui.SC_NOSTROKE)))
+        self.process(bytes((ui.SC_RECT, 0, 0, 0, 10)))
+        self.assertEqual(len(self.commands), 1)  # the zero-sized rectangle is a no-op
+
+        self.process(bytes((ui.SC_STROKECOLOR, 7, 8, 9)))
+        self.process(bytes((ui.SC_LINE, 0, 0, 159, 127)))
+        self.assertEqual(self.commands[-1].values[-1], (7, 8, 9))
+        self.assertTrue(self.commands[-1].values[-2])
+
+    def test_text_continuation_preserves_original_attributes(self) -> None:
+        self.process(bytes((ui.SC_TEXT_SIZE, 2, ui.SC_STROKECOLOR, 10, 20, 30)))
+        self.process(bytes((ui.SC_TEXT, 7, 8, 5, 2)) + b"ab")
+        self.assertEqual(self.processor.partial_text.font_id, 2)
+
+        # These commands must not change the saved text attributes.
+        self.process(bytes((ui.SC_TEXT_SIZE, 1, ui.SC_STROKECOLOR, 1, 2, 3)))
+        self.process(bytes((ui.SC_TEXT_CONTINUE, 3)) + b"cde")
+        text = self.commands[-1]
+        self.assertEqual(text.operation, "text")
+        self.assertEqual(text.values[:4], (7, 8, "abcde", 2))
+        self.assertEqual(text.values[4], (10, 20, 30))
+        self.assertIsNone(self.processor.partial_text)
+
+    def test_non_ascii_is_replaced_and_empty_text_is_allowed(self) -> None:
+        self.process(bytes((ui.SC_TEXT, 0, 0, 0, 0)))
+        self.assertEqual(self.commands[-1].values[2], "")
+        self.process(bytes((ui.SC_TEXT, 0, 0, 2, 2)) + b"A\x00")
+        self.assertEqual(self.commands[-1].values[2], "A?")
+
+    def test_new_text_discards_old_and_malformed_frame_clears_partial(self) -> None:
+        self.process(bytes((ui.SC_TEXT, 0, 0, 4, 1)) + b"a")
+        self.process(bytes((ui.SC_TEXT, 1, 1, 2, 1)) + b"b")
+        self.assertEqual(len(self.processor.partial_text.data), 1)
+        self.process(bytes((0xFF, ui.SC_BACKGROUND, 1, 2, 3)))
+        self.assertIsNone(self.processor.partial_text)
+        self.process(bytes((ui.SC_TEXT_CONTINUE, 1)) + b"c")
+        self.assertFalse(any(command.operation == "text" and command.values[2] == "abc" for command in self.commands))
+
+    def test_unknown_font_is_ignored(self) -> None:
+        self.process(bytes((ui.SC_TEXT_SIZE, 99)))
+        self.assertEqual(self.processor.font_id, 1)
+
+    def test_button_frame_format(self) -> None:
+        self.assertEqual(
+            ui.make_button_frame(ui.BUTTON_IDS["LEFT"], ui.BTN_PUSH),
+            bytes.fromhex("8A B4 CC E5 08 0B 40 00"),
+        )
+        self.assertEqual(ui.ACK_FRAME, bytes.fromhex("8A B4 CC E5 06 0C"))
+
+
+class ConfigurationTests(unittest.TestCase):
+    def write_config(self, directory: str, value: object) -> Path:
+        path = Path(directory) / "config.json"
+        path.write_text(json.dumps(value), encoding="utf-8")
+        return path
+
+    def test_defaults_and_overrides(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_config(directory, {"port": 1234})
+            config = ui.load_config(path)
+            self.assertEqual(config.host, "127.0.0.1")
+            self.assertEqual(config.port, 1234)
+            self.assertEqual(config.scale, 1)
+            self.assertEqual(config.fonts, ui.DEFAULT_FONTS)
+
+            path = self.write_config(
+                directory,
+                {"port": 1235, "display": {"scale": 2}, "fonts": {"1": {"height": 9, "advance": 7}, "8": {"height": 10, "advance": 8}}},
+            )
+            config = ui.load_config(path)
+            self.assertEqual(config.scale, 2)
+            self.assertEqual(config.fonts[1], ui.FontMetrics(9, 7))
+            self.assertEqual(config.fonts[8], ui.FontMetrics(10, 8))
+            self.assertEqual(config.fonts[2], ui.DEFAULT_FONTS[2])
+
+    def test_bad_configuration_is_rejected(self) -> None:
+        bad_values = [
+            {},
+            {"port": 0},
+            {"port": True},
+            {"port": 5000, "display": {"scale": 0}},
+            {"port": 5000, "fonts": {"1": {"height": 0, "advance": 6}}},
+            {"port": 5000, "fonts": {"256": {"height": 8, "advance": 6}}},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            for value in bad_values:
+                with self.subTest(value=value):
+                    with self.assertRaises(ui.ConfigurationError):
+                        ui.load_config(self.write_config(directory, value))
+            path = Path(directory) / "broken.json"
+            path.write_text("{", encoding="utf-8")
+            with self.assertRaises(ui.ConfigurationError):
+                ui.load_config(path)
+
+
+class FakeCanvas:
+    def __init__(self) -> None:
+        self.items = []
+        self.background = None
+
+    def delete(self, _what: str) -> None:
+        self.items.clear()
+
+    def configure(self, **kwargs) -> None:
+        if "background" in kwargs:
+            self.background = kwargs["background"]
+
+    def create_rectangle(self, *coords, **kwargs) -> None:
+        self.items.append((coords, kwargs))
+
+
+class DrawingTests(unittest.TestCase):
+    def test_clipping_and_bitmap_rendering_use_logical_coordinates(self) -> None:
+        canvas = FakeCanvas()
+        drawing = ui.TkDrawing(canvas, 2, ui.DEFAULT_FONTS)
+        canvas.items.clear()
+        drawing.apply(ui.DrawCommand("rect", (158, 126, 10, 10, True, (1, 2, 3), True, (4, 5, 6))))
+        self.assertTrue(canvas.items)
+        for coords, _kwargs in canvas.items:
+            self.assertGreaterEqual(coords[0], 0)
+            self.assertGreaterEqual(coords[1], 0)
+            self.assertLessEqual(coords[2], 320)
+            self.assertLessEqual(coords[3], 256)
+
+        canvas.items.clear()
+        drawing.apply(ui.DrawCommand("line", (0, 0, 159, 127, True, (0, 0, 0))))
+        self.assertTrue(canvas.items)
+        canvas.items.clear()
+        drawing.apply(ui.DrawCommand("text", (0, 0, "A?", 1, (0, 0, 0), True)))
+        self.assertTrue(canvas.items)
+        self.assertTrue(all(item[1]["outline"] == "" for item in canvas.items))
+
+
+class NetworkTests(unittest.TestCase):
+    def test_socket_ack_and_serialized_button_frames(self) -> None:
+        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        config = ui.SimulatorConfig("127.0.0.1", port, 1, dict(ui.DEFAULT_FONTS))
+        events = queue.Queue()
+        logger = logging.getLogger(f"network-test-{id(self)}")
+        logger.addHandler(logging.NullHandler())
+        server = ui.NetworkServer(config, events, logger)
+        client = None
+        try:
+            server.start()
+            client = socket.create_connection(("127.0.0.1", port), timeout=2)
+            client.settimeout(2)
+            # Connection notifications must have the same (kind, value) shape
+            # as drawing notifications consumed by TkSimulator.
+            self.assertEqual(events.get(timeout=1), ("reset", None))
+            self.assertEqual(events.get(timeout=1), ("status", "Client connected"))
+            frame = make_frame(bytes((ui.SC_BACKGROUND, 1, 2, 3)))
+            client.sendall(frame[:2])
+            client.sendall(frame[2:])
+            self.assertEqual(receive_exact(client, len(ui.ACK_FRAME)), ui.ACK_FRAME)
+
+            # Two coalesced envelopes produce two ACKs in order.
+            client.sendall(frame + frame)
+            self.assertEqual(receive_exact(client, 2 * len(ui.ACK_FRAME)), ui.ACK_FRAME * 2)
+
+            self.assertTrue(server.send_button(ui.BUTTON_IDS["LEFT"], ui.BTN_PUSH))
+            self.assertEqual(
+                receive_exact(client, 8),
+                bytes.fromhex("8A B4 CC E5 08 0B 40 00"),
+            )
+        finally:
+            if client is not None:
+                client.close()
+            server.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

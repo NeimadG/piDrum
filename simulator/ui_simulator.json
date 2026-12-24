@@ -1,0 +1,12 @@
+{
+  "host": "127.0.0.1",
+  "port": 5000,
+  "display": {
+    "scale": 3
+  },
+  "fonts": {
+    "1": { "height": 8, "advance": 6 },
+    "2": { "height": 16, "advance": 12 },
+    "4": { "height": 32, "advance": 24 }
+  }
+}
