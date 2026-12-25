@@ -1,7 +1,7 @@
 /*
  * Context.cpp
  *
- *  Created on: 22 déc. 2016
+ *  Created on: 22 dï¿½c. 2016
  *      Author: NEi-PC7
  */
 
@@ -248,7 +248,6 @@ pugi::xml_node Context::nextInstrument(pugi::xml_node i_node, bool i_forward)
 void Context::load()
 {
   //charger la config par defaut
-  printf("Chargement de la configuration par defaut\n");
   _configAPtr.reset(new Config());
   loadConfig(_baseFilepath, *(_configAPtr.get()));
 
@@ -1191,7 +1190,7 @@ void Context::loadVolumeLaws(pugi::xml_node i_node, Config& o_config)
 
     if(o_config._volumeLaws->size() == 0)
     {
-      printf("ATTENTION : pas de loi valide definie. Loi par defaut (x²)\n");
+      printf("ATTENTION : pas de loi valide definie. Loi par defaut (xï¿½)\n");
     }
 
     if(o_config._volumeLaws->find("default") == o_config._volumeLaws->end())

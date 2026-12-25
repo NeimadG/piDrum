@@ -17,6 +17,29 @@
 #include "recCfg.h"
 #include <sstream>
 
+#ifdef BUILD_SIMU
+# include "UNO/clientTCP.hpp"
+#include <memory> // Pour std::unique_ptr
+std::unique_ptr<TcpClient> g_tcpClientMidi;
+
+
+
+int openUartMidi(const char* i_portName, uint32_t i_bitrate)
+{
+  g_tcpClientMidi.reset(new TcpClient("127.0.0.1", 5001));
+  return g_tcpClientMidi->getSerialFd();
+}
+
+
+int readUartMidiByte(int i_fd, unsigned char* o_byte)
+{
+  return g_tcpClientMidi->read(o_byte, 1);
+}
+
+
+
+#endif
+
 #ifdef TIMESTAMP_SERIAL_BYTES
 #define MQ_MIDI_MSG_SIZE (sizeof(char) + sizeof(struct timeval))
 #else
@@ -69,6 +92,8 @@ int readUsbMidiByte(unsigned char* o_byte)
 
 #else
 
+
+#ifndef BUILD_SIMU
 //int midiUartFd    = -1;
 //mqd_t midiRdQueue = -1;
 int openUartMidi(const char* i_portName, uint32_t i_bitrate)
@@ -159,6 +184,8 @@ int readUartMidiByte(int i_fd, unsigned char* o_byte)
 
   return status;
 }
+
+#endif
 
 
 #endif
@@ -915,6 +942,8 @@ bool SerialReader::traiterMidi(struct timeval& i_now, unsigned char*& o_pBuffer,
 
 void SerialReader::flushMidiIn()
 {
+#ifndef BUILD_SIMU
   char byte;
   while(read(_uartFd, &byte, 1) > 0);
+#endif
 }

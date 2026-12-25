@@ -24,6 +24,14 @@ else
 	LIBDIR+= 
 endif
 
+#si configuration SIMU
+BUILD_LOWERCASE:=$(shell echo $(SIMU) | tr '[:upper:]' '[:lower:]')
+ifeq ($(BUILD_LOWERCASE),simu)
+	CFLAGS+= -DBUILD_SIMU -DNO_SOUND -std=c++11 -Wno-terminate -Wno-deprecated-declarations -Wno-unused-parameter -Wno-deprecated-copy -Wno-class-memaccess
+else
+	LDFLAGS+=$(LDFLAGS_RPI)
+endif
+
 OBJ_DIR=$(OUT_DIR)/obj
 EXE_PATH=$(OUT_DIR)/$(EXECUTABLE)
 

@@ -60,6 +60,7 @@ void ConfigManager::onStart()
 
   Context::getInstance().load();
 
+
   //tenter d'ouvrir en boucle le port serie
   while( openSerial((std::string("/dev/") + portIhm).c_str()) == false )
   {
@@ -68,13 +69,8 @@ void ConfigManager::onStart()
   usleep(100000);
 
   _ioWatcher.addReadMonitoring(getSerialFd());
-  printf("Serial FD %d\n", *getSerialFd());
   //demarrer la machine d etat
-  printf("Demarrage ME\n");
   _ihmStateMachine.setState(ISM::IhmStateMachine::ISM_STARTUP);
-
-  printf("Configuration par defaut chargee\n");
-
 
   Context::getInstance()._serialTimeout     = _ioWatcher.createNewTimer();
   Context::getInstance()._sndPreviewTimeout = _ioWatcher.createNewTimer();

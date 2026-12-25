@@ -129,7 +129,6 @@ namespace ISM
             //selection sans defilement
 
             int32_t groupID = (_selectedItemID - P_FIRST_GROUP) / GROUP_SIZE;
-            SGroup& grp     = _groups[groupID];
 
             selectItem(NO_SELECTION);
             if(i_field.index == BTN_MINUS)

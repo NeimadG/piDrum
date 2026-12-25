@@ -1549,14 +1549,14 @@
 		<equalizers>
 			<line_in value="LL" />
 			<mixer_levels>
-				<band name="vol" value="78.9998016" />
-				<band name="vol_lineout" value="63.9995155" />
-				<band name="gainlinein" value="39.9999962" />
-				<band name="gainlineinnum" value="53.9998283" />
-				<band name="inmix" value="46.9999924" />
-				<band name="inmix_lineout" value="0" />
+				<band name="vol" value="61.9999886" />
+				<band name="vol_lineout" value="53.9999962" />
+				<band name="gainlinein" value="51.9999924" />
+				<band name="gainlineinnum" value="69.9999847" />
+				<band name="inmix" value="25.9999962" />
+				<band name="inmix_lineout" value="7.99999905" />
 			</mixer_levels>
-			<equalizers_headset default="flat">
+			<equalizers_headset default="kit2.1">
 				<eq name="kit2.1">
 					<band name="band1_hs" value="64.9998322" />
 					<band name="band2_hs" value="61.9999695" />

@@ -18,5 +18,6 @@ CC=g++
 CC_C=gcc
 AR=ar
 LIBDIR=-L ../framework/lib/Release -L./lib/STK/stk/src
-LDFLAGS_BASE=-lpthread  -lm -lasound -lrt -lsndfile -lrtmidi -lpigpio -lstk
+LDFLAGS_BASE=-lpthread  -lm -lrt
+LDFLAGS_RPI=-lasound -lsndfile -lrtmidi -lpigpio -lstk
 #LDFLAGS_BASE += -lwiringPi

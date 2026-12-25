@@ -7,6 +7,7 @@ import logging
 import queue
 import socket
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -15,6 +16,23 @@ from simulator import ui_simulator as ui
 
 def make_frame(payload: bytes) -> bytes:
     return ui.MAGIC + bytes((5 + len(payload),)) + payload
+
+
+def unused_port() -> int:
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.bind(("127.0.0.1", 0))
+    port = probe.getsockname()[1]
+    probe.close()
+    return port
+
+
+def wait_until(predicate, timeout: float = 2.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return True
+        time.sleep(0.01)
+    return predicate()
 
 
 def receive_exact(connection: socket.socket, length: int) -> bytes:
@@ -144,18 +162,20 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_defaults_and_overrides(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            path = self.write_config(directory, {"port": 1234})
+            path = self.write_config(directory, {"port": 1234, "portMidi": 1235})
             config = ui.load_config(path)
             self.assertEqual(config.host, "127.0.0.1")
             self.assertEqual(config.port, 1234)
+            self.assertEqual(config.portMidi, 1235)
             self.assertEqual(config.scale, 1)
             self.assertEqual(config.fonts, ui.DEFAULT_FONTS)
 
             path = self.write_config(
                 directory,
-                {"port": 1235, "display": {"scale": 2}, "fonts": {"1": {"height": 9, "advance": 7}, "8": {"height": 10, "advance": 8}}},
+                {"port": 1235, "portMidi": 1236, "display": {"scale": 2}, "fonts": {"1": {"height": 9, "advance": 7}, "8": {"height": 10, "advance": 8}}},
             )
             config = ui.load_config(path)
+            self.assertEqual(config.portMidi, 1236)
             self.assertEqual(config.scale, 2)
             self.assertEqual(config.fonts[1], ui.FontMetrics(9, 7))
             self.assertEqual(config.fonts[8], ui.FontMetrics(10, 8))
@@ -164,11 +184,17 @@ class ConfigurationTests(unittest.TestCase):
     def test_bad_configuration_is_rejected(self) -> None:
         bad_values = [
             {},
-            {"port": 0},
-            {"port": True},
-            {"port": 5000, "display": {"scale": 0}},
-            {"port": 5000, "fonts": {"1": {"height": 0, "advance": 6}}},
-            {"port": 5000, "fonts": {"256": {"height": 8, "advance": 6}}},
+            {"port": 5000},
+            {"portMidi": 5001},
+            {"port": 0, "portMidi": 5001},
+            {"port": True, "portMidi": 5001},
+            {"port": 5000, "portMidi": 0},
+            {"port": 5000, "portMidi": True},
+            {"port": 5000, "portMidi": 65536},
+            {"port": 5000, "portMidi": 5000},
+            {"port": 5000, "portMidi": 5001, "display": {"scale": 0}},
+            {"port": 5000, "portMidi": 5001, "fonts": {"1": {"height": 0, "advance": 6}}},
+            {"port": 5000, "portMidi": 5001, "fonts": {"256": {"height": 8, "advance": 6}}},
         ]
         with tempfile.TemporaryDirectory() as directory:
             for value in bad_values:
@@ -221,11 +247,17 @@ class DrawingTests(unittest.TestCase):
 
 class NetworkTests(unittest.TestCase):
     def test_socket_ack_and_serialized_button_frames(self) -> None:
-        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-        probe.close()
-        config = ui.SimulatorConfig("127.0.0.1", port, 1, dict(ui.DEFAULT_FONTS))
+        port = unused_port()
+        port_midi = unused_port()
+        while port_midi == port:
+            port_midi = unused_port()
+        config = ui.SimulatorConfig(
+            host="127.0.0.1",
+            port=port,
+            portMidi=port_midi,
+            scale=1,
+            fonts=dict(ui.DEFAULT_FONTS),
+        )
         events = queue.Queue()
         logger = logging.getLogger(f"network-test-{id(self)}")
         logger.addHandler(logging.NullHandler())
@@ -255,6 +287,45 @@ class NetworkTests(unittest.TestCase):
             )
         finally:
             if client is not None:
+                client.close()
+            server.close()
+
+
+class ConnectionOnlyServerTests(unittest.TestCase):
+    def test_client_disconnect_restarts_listening_without_data_exchange(self) -> None:
+        port = unused_port()
+        logger = logging.getLogger(f"connection-only-test-{id(self)}")
+        logger.addHandler(logging.NullHandler())
+        server = ui.ConnectionOnlyServer("127.0.0.1", port, logger)
+        clients = []
+        try:
+            server.start()
+            first = socket.create_connection(("127.0.0.1", port), timeout=2)
+            clients.append(first)
+            first.settimeout(2)
+            self.assertTrue(wait_until(server.is_connected))
+
+            # The auxiliary server must not send an ACK or any other frame.
+            first.settimeout(0.15)
+            with self.assertRaises(socket.timeout):
+                first.recv(1)
+
+            # Bytes are not consumed as a protocol; the connection remains
+            # active until the client itself disconnects.
+            first.sendall(b"not a protocol message")
+            time.sleep(0.1)
+            self.assertTrue(server.is_connected())
+            first.close()
+            self.assertTrue(wait_until(lambda: not server.is_connected()))
+
+            second = socket.create_connection(("127.0.0.1", port), timeout=2)
+            clients.append(second)
+            second.settimeout(2)
+            self.assertTrue(wait_until(server.is_connected))
+            second.close()
+            self.assertTrue(wait_until(lambda: not server.is_connected()))
+        finally:
+            for client in clients:
                 client.close()
             server.close()
 

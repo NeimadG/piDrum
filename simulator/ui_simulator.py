@@ -13,6 +13,7 @@ import argparse
 import json
 import logging
 import queue
+import select
 import socket
 import sys
 import threading
@@ -70,6 +71,7 @@ class FontMetrics:
 class SimulatorConfig:
     host: str
     port: int
+    portMidi: int
     scale: int
     fonts: dict[int, FontMetrics]
 
@@ -91,7 +93,8 @@ def load_config(path: Path | str) -> SimulatorConfig:
     """Load and validate a simulator JSON configuration.
 
     In particular, there is deliberately no fallback port: a missing or bad
-    ``port`` is a startup error rather than a reason to listen elsewhere.
+    ``port`` or ``portMidi`` is a startup error rather than a reason to listen
+    elsewhere.
     """
 
     config_path = Path(path)
@@ -116,6 +119,13 @@ def load_config(path: Path | str) -> SimulatorConfig:
     port = raw["port"]
     if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
         raise ConfigurationError("port must be an integer from 1 through 65535")
+    if "portMidi" not in raw:
+        raise ConfigurationError("missing required field 'portMidi'")
+    port_midi = raw["portMidi"]
+    if isinstance(port_midi, bool) or not isinstance(port_midi, int) or not 1 <= port_midi <= 65535:
+        raise ConfigurationError("portMidi must be an integer from 1 through 65535")
+    if port_midi == port:
+        raise ConfigurationError("portMidi must be different from port")
 
     display = raw.get("display", {})
     if not isinstance(display, dict):
@@ -141,7 +151,7 @@ def load_config(path: Path | str) -> SimulatorConfig:
         advance = _positive_int(metrics["advance"], f"fonts.{key}.advance")
         fonts[font_id] = FontMetrics(height=height, advance=advance)
 
-    return SimulatorConfig(host=host, port=port, scale=scale, fonts=fonts)
+    return SimulatorConfig(host=host, port=port, portMidi=port_midi, scale=scale, fonts=fonts)
 
 
 # Classic 5 x 7 ASCII glyphs, stored as five columns per character.  Bit zero
@@ -773,6 +783,19 @@ class ClientSession:
             pass
 
 
+def _make_listener(host: str, port: int) -> socket.socket:
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        listener.bind((host, port))
+        listener.listen(1)
+        listener.settimeout(0.2)
+    except Exception:
+        listener.close()
+        raise
+    return listener
+
+
 class NetworkServer:
     """Single-client TCP server with serialized outgoing frames."""
 
@@ -788,15 +811,7 @@ class NetworkServer:
         self._session_lock = threading.Lock()
         self._thread = threading.Thread(target=self._run, name="ui-simulator-network", daemon=True)
 
-        self._listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        try:
-            self._listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            self._listener.bind((config.host, config.port))
-            self._listener.listen(1)
-            self._listener.settimeout(0.2)
-        except Exception:
-            self._listener.close()
-            raise
+        self._listener = _make_listener(config.host, config.port)
 
     def _emit_draw(self, command: DrawCommand) -> None:
         self.events.put(("draw", command))
@@ -975,6 +990,147 @@ class NetworkServer:
             self._thread.join(timeout=1.0)
 
 
+class ConnectionOnlyServer:
+    """Accept one client at a time without consuming or returning data."""
+
+    def __init__(self, host: str, port: int, logger: logging.Logger):
+        self.host = host
+        self.port = port
+        self.logger = logger
+        self._stop = threading.Event()
+        self._client: Optional[socket.socket] = None
+        self._client_lock = threading.Lock()
+        self._thread = threading.Thread(
+            target=self._run,
+            name="ui-simulator-connection-only",
+            daemon=True,
+        )
+        self._listener = _make_listener(host, port)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def is_connected(self) -> bool:
+        with self._client_lock:
+            return self._client is not None
+
+    @staticmethod
+    def _close_connection(connection: socket.socket) -> None:
+        try:
+            connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        try:
+            connection.close()
+        except OSError:
+            pass
+
+    @staticmethod
+    def _peer_closed(connection: socket.socket) -> bool:
+        """Check for EOF without consuming any queued client bytes.
+
+        Linux TCP_INFO reports TCP_CLOSE_WAIT even when unread data remains,
+        which lets a client that sends bytes and then disconnects be detected
+        without receiving those bytes.  The non-blocking peek is a portable
+        fallback for platforms without that information.
+        """
+
+        if sys.platform.startswith("linux") and hasattr(socket, "TCP_INFO"):
+            try:
+                info = connection.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 128)
+                if info:
+                    # Linux tcp_info starts with tcpi_state.  These states
+                    # indicate that the peer has closed or the connection is
+                    # no longer established.
+                    return info[0] in (7, 8, 9, 11)
+            except OSError:
+                pass
+
+        try:
+            data = connection.recv(
+                1,
+                socket.MSG_PEEK | getattr(socket, "MSG_DONTWAIT", 0),
+            )
+        except (BlockingIOError, socket.timeout):
+            return False
+        except OSError:
+            return True
+        return not data
+
+    def _monitor_client(self, connection: socket.socket) -> None:
+        poller = select.poll()
+        flags = select.POLLIN | select.POLLPRI | select.POLLHUP | select.POLLERR
+        flags |= getattr(select, "POLLNVAL", 0)
+        try:
+            poller.register(connection, flags)
+        except (OSError, ValueError):
+            return
+
+        error_flags = select.POLLHUP | select.POLLERR | getattr(select, "POLLNVAL", 0)
+        while not self._stop.is_set():
+            try:
+                events = poller.poll(100)
+            except (OSError, ValueError):
+                return
+            if self._peer_closed(connection):
+                return
+            for _fd, mask in events:
+                if mask & error_flags:
+                    return
+            if any(mask & (select.POLLIN | select.POLLPRI) for _fd, mask in events):
+                # Data remains queued.  Avoid spinning while it is unread.
+                self._stop.wait(0.05)
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                connection, address = self._listener.accept()
+            except socket.timeout:
+                continue
+            except OSError as exc:
+                if not self._stop.is_set():
+                    self.logger.error("Connection-only listening socket failed: %s", exc)
+                break
+
+            if self._stop.is_set():
+                connection.close()
+                break
+            try:
+                connection.setblocking(False)
+            except OSError:
+                connection.close()
+                continue
+
+            with self._client_lock:
+                self._client = connection
+            self.logger.info("Connection-only client connected: %s", address)
+            try:
+                self._monitor_client(connection)
+            except Exception:
+                self.logger.exception("Unexpected connection-only client error")
+            finally:
+                with self._client_lock:
+                    if self._client is connection:
+                        self._client = None
+                self._close_connection(connection)
+            if not self._stop.is_set():
+                self.logger.info("Connection-only listener ready for another client")
+
+    def close(self) -> None:
+        self._stop.set()
+        try:
+            self._listener.close()
+        except OSError:
+            pass
+        with self._client_lock:
+            client = self._client
+            self._client = None
+        if client is not None:
+            self._close_connection(client)
+        if self._thread.is_alive() and threading.current_thread() is not self._thread:
+            self._thread.join(timeout=1.0)
+
+
 class TkDrawing:
     """Render logical drawing commands as non-antialiased Tk primitives."""
 
@@ -1015,11 +1171,12 @@ class TkDrawing:
             bottom = min(bottom, clip[3])
         if right <= left or bottom <= top:
             return
+          
         self.canvas.create_rectangle(
             left * self.scale,
             top * self.scale,
-            right * self.scale - 1,
-            bottom * self.scale - 1,
+            right * self.scale,
+            bottom * self.scale,
             fill=self._color(color),
             outline="",
         )
@@ -1283,18 +1440,31 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1
 
     try:
+        connection_server = ConnectionOnlyServer(config.host, config.portMidi, logger)
+    except OSError as exc:
+        server.close()
+        print(
+            f"ui_simulator: cannot listen on {config.host}:{config.portMidi}: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
         root = tk.Tk()
     except tk.TclError as exc:
         server.close()
+        connection_server.close()
         print(f"ui_simulator: cannot open Tkinter window: {exc}", file=sys.stderr)
         return 1
 
-    application = TkSimulator(root, server, events, config)
-    server.start()
     try:
+        application = TkSimulator(root, server, events, config)
+        server.start()
+        connection_server.start()
         root.mainloop()
     finally:
         server.close()
+        connection_server.close()
     return 0
 
 

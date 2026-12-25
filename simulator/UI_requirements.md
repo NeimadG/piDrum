@@ -6,10 +6,12 @@ The UI simulator is a standalone Python 3 program using Tkinter for its GUI. It 
 
 The simulator is a development aid; it does not add TCP support to the C++ piDrum application. The repository's current C++ UI code uses a serial link, so protocol tests must use a scripted TCP client unless a separate TCP adapter is supplied.
 
+It also opens a second, connection-only TCP listener on `portMidi`. That listener accepts one client at a time, does not consume or send application data, and resumes listening after the client disconnects. Its application protocol is intentionally left unspecified for this version.
+
 The following scope decisions are normative for this version:
 
 - Use Python 3 and Tkinter; no other GUI framework is required.
-- Accept one client connection at a time.
+- Each TCP listener accepts one client connection at a time.
 - Use a fixed logical drawing canvas of **160 × 128 pixels**, with `(0, 0)` at the top-left.
 - The canvas may be displayed at an integer scale for readability, but scaling must not change protocol coordinates.
 - Provide the six normal buttons only. Do not provide direct-button or debug-string controls in this version.
@@ -29,6 +31,7 @@ One JSON file contains the TCP settings, the optional GUI scale, and the font-si
 {
   "host": "127.0.0.1",
   "port": 5000,
+  "portMidi": 5001,
   "display": {
     "scale": 3
   },
@@ -44,8 +47,9 @@ Fields have the following meaning:
 
 | Field | Required | Meaning |
 | --- | --- | --- |
-| `host` | No | Address on which the TCP server listens. Default: `127.0.0.1`. |
-| `port` | Yes | TCP listening port, from 1 through 65535. There is no implicit port fallback; the configured value must be used. The value `5000` in the example is not a protocol default. |
+| `host` | No | Address on which both TCP listeners bind. Default: `127.0.0.1`. |
+| `port` | Yes | UI TCP listening port, from 1 through 65535. There is no implicit port fallback; the configured value must be used. The value `5000` in the example is not a protocol default. |
+| `portMidi` | Yes | Connection-only TCP listening port, from 1 through 65535. It must use the same host as `port` and must differ from it. |
 | `display.scale` | No | Positive integer used only to enlarge the Tkinter canvas. Default: `1`. The logical canvas remains 160 × 128. |
 | `fonts` | No | Mapping from the decimal `SC_TEXT_SIZE` value to the font's pixel `height` and fixed character `advance`. If omitted, the default table below is used. Entries in the file override the corresponding defaults. |
 
@@ -89,6 +93,10 @@ Tkinter must remain responsive while TCP data is received. Socket reads and writ
 5. On each new connection, clear the canvas to white and reset all drawing and partial-text state before processing commands.
 
 Button events are sent only while a client is connected. A button interaction started while disconnected is ignored. Disconnecting cancels any active repeat timer and does not generate a release event on the closed connection.
+
+### Connection-only auxiliary listener
+
+The listener on `portMidi` uses the same host as the UI listener. It accepts one client at a time, does not consume or send application data, and resumes accepting clients after a disconnect. No auxiliary protocol is defined in this version.
 
 ## 4. TCP framing
 

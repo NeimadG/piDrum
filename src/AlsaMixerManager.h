@@ -4,16 +4,22 @@
  *  Created on: 25 sept. 2016
  *      Author: NEi-PC7
  */
-#include <iostream>
-#include <alsa/asoundlib.h>
-#include <alsa/mixer.h>
-#include <map>
-#include <list>
-#include <stdint.h>
+ 
 
 
 #ifndef SRC_ALSAMIXERMANAGER_H_
 #define SRC_ALSAMIXERMANAGER_H_
+
+#include <iostream>
+#include <map>
+#include <list>
+#include <stdint.h>
+
+#ifndef BUILD_SIMU
+
+#include <alsa/asoundlib.h>
+#include <alsa/mixer.h>
+
 
 class AlsaMixerManager
 {
@@ -69,5 +75,66 @@ class AlsaMixerManager
 
   uint32_t enumValue(std::string);
 };
+
+#else
+
+class AlsaMixerManager
+{
+
+  public:
+  std::map<std::string, float> _mapGrpValues;
+  std::map<std::string, float> _mapElemValues;
+  std::map<std::string, std::string> _mapRegister;
+    AlsaMixerManager()
+    {
+    }
+
+    ~AlsaMixerManager()
+    {
+    }
+
+    void registerElem(std::string si, std::string sv)
+    {
+      printf("Register elem %s = %s\n", si.c_str(), sv.c_str());
+      _mapRegister[si] = sv;
+    }
+
+    void reset()
+    {
+    }
+
+    void setGroupValue(std::string s, float f)
+    {
+      _mapGrpValues[s] = f;
+      printf("set grp %s = %f\n", s.c_str(), f);
+    }
+
+    void setElemValue(std::string s, float f)
+    {
+      _mapElemValues[s] = f;
+      printf("set elem %s = %f\n", s.c_str(), f);
+    }
+
+    uint32_t enumValue(std::string)
+    {
+      return 0;
+    }
+
+    float getGroupValue(std::string s)
+    {
+      for (std::map<std::string, std::string>::iterator a = _mapRegister.begin() ; a != _mapRegister.end() ; ++a)
+      {
+        if (a->second == s)
+        {
+          printf("get grp %s : %s = %f\n", s.c_str(), a->first.c_str(), _mapElemValues[a->first]);
+          return _mapElemValues[a->first];
+        }
+      }
+
+      printf("get grp %s INCONNU\n", s.c_str());
+      return 0;
+    }
+};
+#endif
 
 #endif /* SRC_ALSAMIXERMANAGER_H_ */

@@ -1078,7 +1078,7 @@ namespace ISM
       _logicalGroups.push_back(logicalGroup);
     }
 
-    void GroupPageState::lawSelection(size_t i_id, bool doDraw)
+    void GroupPageState::lawSelection(uint32_t i_id, bool doDraw)
     {
       //griser l'ancienne
       if(_lawSelectId != -1)

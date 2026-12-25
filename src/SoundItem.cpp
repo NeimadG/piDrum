@@ -1,5 +1,9 @@
 #include "SoundItem.h"
+
+#ifndef BUILD_SIMU
 #include <sndfile.h>
+#endif
+
 #include "sndDefs.h"
 #include <math.h>
 #include "utils.h"
@@ -27,6 +31,7 @@ void SoundItem::reset()
 
 bool SoundItem::load(const char* i_infile, EComplementaryProfile i_profile, uint32_t i_powerSmplResolution)
 {
+#ifndef BUILD_SIMU
   bool success = true;
   reset();
 
@@ -205,4 +210,8 @@ bool SoundItem::load(const char* i_infile, EComplementaryProfile i_profile, uint
   }
 
   return success;
+  # else
+	  printf("Implementer le chargement de fichier %s\n", i_infile);
+  return true;
+  #endif
 }

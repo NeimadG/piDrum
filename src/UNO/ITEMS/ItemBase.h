@@ -10,7 +10,7 @@
 
 //definition des primitives
 #include <stdint.h>
-#include <auto_ptr.h>
+#include <memory>
 
 class ItemBase
 {

@@ -757,7 +757,9 @@ namespace ISM
           //temp : forcer l'arret
           if(i_field.index == BTN_ESC && i_field.u8 == BTN_LONG_PRESSED)
           {
+#ifndef BUILD_SIMU
             system("halt");
+#endif
           }
         }
         else

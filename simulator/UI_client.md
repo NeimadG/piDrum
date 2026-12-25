@@ -9,10 +9,12 @@ This is the standalone specification for a UI simulator that communicates with p
 - Use `ui_simulator.json` with this format:
   ```json
   {
-    "port": 5000
+    "port": 5000,
+    "portMidi": 5001
   }
   ```
-- `port` is the TCP port on which the simulator listens. The value `5000` is an example, not a fixed default; the simulator must use the value from the JSON file.
+- `port` is the UI TCP port on which the simulator listens. The value `5000` is an example, not a fixed default; the simulator must use the value from the JSON file.
+- `portMidi` is the mandatory port for the simulator's separate connection-only listener. Its application protocol is not specified here.
 - TCP carries the same byte stream and frame protocol described below.
 - TCP client to simulator: drawing commands. Simulator to client: acknowledgements, button events, direct-button events, and debug strings.
 - Do not wait for a hello handshake; no hello exchange is implemented.

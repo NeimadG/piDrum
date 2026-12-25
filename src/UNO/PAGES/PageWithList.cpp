@@ -275,9 +275,6 @@ namespace ISM
 
       if(groupId < (int32_t)_groups.size() && _groups[groupId].pLogicalGroup != NULL)
       {
-        SGroup& grp                 = _groups[groupId];
-        SLogicalGroup& logicalGroup = *grp.pLogicalGroup;
-
         int32_t selSound = groupId + _firstLogicalGroup;
 
         _logicalGroups.erase(_logicalGroups.begin() + selSound);

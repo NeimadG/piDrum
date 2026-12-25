@@ -1,13 +1,16 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#ifndef BUILD_SIMU
 #include <alsa/asoundlib.h>
 #include <sndfile.h>
+#include <pigpio.h>
+#endif
 #include <algorithm>
 #include "utils.h"
 #include "defs.h"
 #include "sndDefs.h"
-#include <pigpio.h>
 #include <ostream>
 #include <sstream>
 #include <dirent.h>
@@ -22,11 +25,14 @@ void errChk(int e, int step)
   if(e < 0)
   {
     printf("playback step %d : erreur %d\n", step, e);
+#ifndef BUILD_SIMU
     fprintf (stderr, "error on step %d : %d (%s)\n", step, e, snd_strerror (e));
+#endif
     exit(1);
   }
 }
 
+#ifndef BUILD_SIMU
 extern snd_pcm_format_t pcm_format;
 extern snd_pcm_t* playback_handle;
 void openPlayBack(snd_pcm_t** io_pPlayback_handle);
@@ -135,6 +141,9 @@ void case1()
 
   free(sndData);
 }
+
+
+#endif
 
 
 /* Subtract the ‘struct timeval’ values X and Y,
@@ -365,6 +374,7 @@ struct timeval gpioToggleDate;
 
 void initGpio()
 {
+#ifndef BUILD_SIMU
   printf("Init lib GPIO v. %d\n", gpioInitialise());
 
   printf("GPIO%d Input  : %d\n", gpioNum, gpioSetMode(gpioNum, PI_INPUT));
@@ -373,6 +383,8 @@ void initGpio()
   printf("Initial GPIO %d : %d\n", gpioNum, gpioRead(gpioNum));
 
   msgInState = gpioRead(gpioNum);
+  
+#endif
 }
 
 #ifdef CAPTURE_SOUND

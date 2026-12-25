@@ -1322,7 +1322,7 @@ void HiHatSoundPlayer::triggerFromPower(HiHatSoundPlayer& i_baseSound)
               while(!done)
               {
 //                LOG("%d (%f) ; %d (%f)\n", b1, (*powBuffer)[b1] * volumeFactor, b2, (*powBuffer)[b2] * volumeFactor);
-                if(std::abs(b2 - b1) <= 1)
+                if(std::abs(int32_t(b2) - int32_t(b1)) <= 1)
                 {
                   done = true;
                   //TODO : choisir entre b1 et b2

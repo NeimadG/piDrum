@@ -196,7 +196,7 @@ namespace ISM
         {
           delete pUpdtMsg;
         }
-        printf("ajouter mapping index %d sur %d note(s)\n", pUpdtMsg->indexList[INDEX_ITEM], pUpdtMsg->noteList.size());
+        printf("ajouter mapping index %d sur %d note(s)\n", pUpdtMsg->indexList[INDEX_ITEM], uint32_t(pUpdtMsg->noteList.size()));
 
         if(!i_reassignPdlId)
         {
@@ -245,7 +245,7 @@ namespace ISM
         {
           delete pUpdtMsg;
         }
-        printf("ajouter mapping index %d sur %d note(s)\n", pUpdtMsg->indexList[INDEX_ITEM], pUpdtMsg->noteList.size());
+        printf("ajouter mapping index %d sur %d note(s)\n", pUpdtMsg->indexList[INDEX_ITEM], uint32_t(pUpdtMsg->noteList.size()));
 
         if(!i_reassignPdlId)
         {

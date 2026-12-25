@@ -60,9 +60,11 @@ class RecManager : public FWK::Thread
     mqd_t                            _queueFd;
     static std::auto_ptr<RecManager> _instanceAPtr;
 
+#ifndef BUILD_SIMU
     snd_pcm_t*                       _capture_handle;
     snd_pcm_format_t                 _pcm_format;
     snd_pcm_hw_params_t *            _hw_params;
+#endif
     QMessage                         _msg;
 
     RecBuffer                        _recordBuffer;

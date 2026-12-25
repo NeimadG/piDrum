@@ -5,7 +5,7 @@
 #include <string>
 #include <stdint.h>
 #include <unistd.h>
-#include <auto_ptr.h>
+#include <memory>
 #include <list>
 #include <string.h>
 #include <cmath>

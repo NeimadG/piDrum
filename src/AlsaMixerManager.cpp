@@ -5,6 +5,7 @@
  *      Author: NEi-PC7
  */
 
+#ifndef BUILD_SIMU
 #include "AlsaMixerManager.h"
 #include "utils.h"
 #include <vector>
@@ -233,3 +234,5 @@ uint32_t AlsaMixerManager::enumValue(std::string i_elemName)
   return snd_ctl_elem_value_get_enumerated (info.control, 0);
 }
 
+
+#endif

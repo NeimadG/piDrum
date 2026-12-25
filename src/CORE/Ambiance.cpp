@@ -19,9 +19,11 @@ Ambiance::Ambiance():
   _slotChunkLen(0),
   _nChannels(0)
 {
+#ifndef BUILD_SIMU
   _freeVerb.setEffectMix(1.0f); //que le resultat de l'effet
   _freeVerb.setRoomSize(57.0f/127.0f);
   _freeVerb.setDamping(42.0f/127.0f);
+#endif
 }
 
 Ambiance::~Ambiance()
@@ -77,6 +79,7 @@ void Ambiance::applyEffectNoConvert()
       break;
 
     case EFreeVerb:
+#ifndef BUILD_SIMU
       //fusionner le son recu precedemment avec l'historique
       for(uint32_t i = 0 ; i < _slotChunkLen ; i += 2)
       {
@@ -84,6 +87,9 @@ void Ambiance::applyEffectNoConvert()
         _pFPostEffect[i    ] = _freeVerb.tick(_pFSlot[i], _pFSlot[i + 1], 0);
         _pFPostEffect[i + 1] = _freeVerb.lastOut(1);
       }
+#else
+      memcpy(_pFPostEffect, _pFSlot, _slotChunkLen * sizeof(float));
+#endif
       break;
   }
 
@@ -115,6 +121,7 @@ char* Ambiance::applyEffect()
       break;
 
     case EFreeVerb:
+#ifndef BUILD_SIMU
       //fusionner le son recu precedemment avec l'historique
       for(uint32_t i = 0 ; i < _slotChunkLen ; i += 2)
       {
@@ -122,6 +129,13 @@ char* Ambiance::applyEffect()
         _pSSlot[i    ] = (SampleType)SOUND_FLOAT_MULT(_freeVerb.tick(_pFSlot[i], _pFSlot[i + 1], 0));
         _pSSlot[i + 1] = (SampleType)SOUND_FLOAT_MULT(_freeVerb.lastOut(1));
       }
+#else
+      //transformation simple de float vers SampleType
+      for(size_t i = 0 ; i < _slotChunkLen ; i++)
+      {
+        _pSSlot[i] = (SampleType)SOUND_FLOAT_MULT(_pFSlot[i]);
+      }
+#endif
       break;
   }
 

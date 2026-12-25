@@ -336,10 +336,12 @@ void RecBuffer::getFrames(float* i_pFloatBuffer, uint32_t i_frameCount)
 RecManager::RecManager():
     Thread(80),
     _isRecording(false),
-    _queueFd(0),
-    _capture_handle(NULL),
+    _queueFd(0)
+#ifndef BUILD_SIMU	
+    ,_capture_handle(NULL),
     _pcm_format(SND_PCM_FORMAT_S32),
     _hw_params(NULL)
+#endif
 {
 }
 
@@ -394,12 +396,19 @@ void RecManager::onExecute()
 
     if(buffer != NULL)
     {
-      int err = snd_pcm_readi (_capture_handle, _data, REC_FRAME_SIZE);
+	  int err = REC_FRAME_SIZE;
+#ifndef BUILD_SIMU
+      err = snd_pcm_readi (_capture_handle, _data, REC_FRAME_SIZE);
+#else
+	  usleep(100000);
+#endif
 
       if(err != REC_FRAME_SIZE)
       {
+#ifndef BUILD_SIMU
         fprintf (stderr, "read from audio interface failed (%d - %s)\n",
                  err, snd_strerror (err));
+#endif
         exit (1);
       }
       else
@@ -486,6 +495,7 @@ void RecManager::handleMessage()
 
 void RecManager::openCapture()
 {
+#ifndef BUILD_SIMU
     int err;
 
     if ((err = snd_pcm_open (&_capture_handle, DEVICE_NAME, SND_PCM_STREAM_CAPTURE, 0)) < 0) {
@@ -565,13 +575,18 @@ void RecManager::openCapture()
     }
 
     fprintf(stdout, "audio interface prepared\n");
+
+#endif
 }
 
 void RecManager::stopRecord()
 {
   if(_isRecording == true)
   {
+#ifndef BUILD_SIMU
     snd_pcm_close (_capture_handle);
+#endif
+
     _isRecording = false;
 
     //avertir de la fin de l'enregistrement

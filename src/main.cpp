@@ -1,7 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
+#ifndef BUILD_SIMU
 #include <alsa/asoundlib.h>
 #include <sndfile.h>
+#endif
 #include <algorithm>
 #include <unistd.h>
 //#include "SoundItem.h"
@@ -36,11 +38,12 @@ int midiPinCmd = 0;
 #include "sndDefs.h"
 #include "utils.h"
 
+#ifndef BUILD_SIMU
 snd_pcm_t* playback_handle;
 snd_pcm_format_t pcm_format;
 snd_pcm_hw_params_t *_hw_params;
 snd_async_handler_t *pcm_callback;
-
+#endif
 
 struct timeval startDate;
 struct timeval lastRecord;
@@ -109,7 +112,7 @@ struct timeval cpu_load_date_a = {0, 0}, cpu_load_date_b = {0, 0};
 #endif
 
 
-
+#ifndef BUILD_SIMU
 void openPlayBack(snd_pcm_t** io_pPlayback_handle)
 {
 
@@ -179,7 +182,7 @@ void openPlayBack(snd_pcm_t** io_pPlayback_handle)
   printf("playback : fin init\n");
 
 }
-
+#endif
 bool errChk2(int e, const char* i_desc)
 {
   bool success = true;
@@ -187,12 +190,15 @@ bool errChk2(int e, const char* i_desc)
   {
     success = false;
     printf("playback \"%s\" : erreur %d\n", i_desc, e);
+#ifndef BUILD_SIMU
     printf("error on step \"%s\" : %d (%s)\n", i_desc, e, snd_strerror (e));
+#endif
   }
 
   return success;
 }
 
+#ifndef BUILD_SIMU
 bool openPlayBackParams(snd_pcm_t** io_pPlayback_handle,
                         snd_pcm_format_t i_pcm_format,
                         unsigned int i_rate,
@@ -327,7 +333,7 @@ void testPcmSettings()
     ++it;
   }
 }
-
+#endif
 struct SSBuffer
 {
     short *data;
@@ -434,7 +440,7 @@ void manageCommand(int i_msgID, void* i_pData)
                 GroupInstrument* pInst = new GroupInstrument;
                 pInst->_name = *pStr;
                 globalDrumKit->_itemList.push_back(pInst);
-                printf("Nouvel instrument %s : %d\n", pInst->_name.c_str(), globalDrumKit->_itemList.size() - 1);
+                printf("Nouvel instrument %s : %d\n", pInst->_name.c_str(), uint32_t(globalDrumKit->_itemList.size() - 1));
               }
               break;
 
@@ -607,7 +613,7 @@ void manageCommand(int i_msgID, void* i_pData)
                     GroupInstrument* pGroupInstrument = static_cast<GroupInstrument*>(pPlayerBase);
                     SimpleInstComponentPtrList::iterator simpleIt = pGroupInstrument->_instruments.begin();
 
-                    printf("Commande %d - %d %d, taille %d\n", i_msgID, updtMsg.indexList[INDEX_SUB_ITEM], updtMsg.indexList[INDEX_SOUND], pGroupInstrument->_instruments.size());
+                    printf("Commande %d - %d %d, taille %d\n", i_msgID, updtMsg.indexList[INDEX_SUB_ITEM], updtMsg.indexList[INDEX_SOUND], uint32_t(pGroupInstrument->_instruments.size()));
 
                     if(size_t(updtMsg.indexList[INDEX_SUB_ITEM]) < pGroupInstrument->_instruments.size())
                     {
@@ -798,7 +804,7 @@ void manageCommand(int i_msgID, void* i_pData)
                   printf("Ajout son de groupe %p\n", pSimpleInst);
                   if(pSimpleInst != NULL)
                   {
-                    printf(" a l'index %d\n", pSimpleInst->_soundList.size());
+                    printf(" a l'index %d\n", uint32_t(pSimpleInst->_soundList.size()));
                     pSimpleInst->_soundList.push_back(static_cast<SimpleSoundPlayer*>(updtMsg.u1.pData));
                   }
                   break;
@@ -1194,6 +1200,7 @@ void manageCommand(QMessage& i_inputMsg)
       }
       break;
 
+#ifndef BUILD_SIMU
     case MID_SET_FREEVERB_DAMPING:
       globalAmbiance.getFreeverb().setDamping(i_inputMsg.u.f);
       break;
@@ -1209,7 +1216,7 @@ void manageCommand(QMessage& i_inputMsg)
     case MID_SET_FREEVERB_SIZE:
       globalAmbiance.getFreeverb().setRoomSize(i_inputMsg.u.f);
       break;
-
+#endif
     case MID_UPDATE_INSTRUMENT_ATTACK:
       if(globalDrumKit.get() != NULL)
       {
@@ -1263,7 +1270,7 @@ void manageCommand(QMessage& i_inputMsg)
       break;
 
     default:
-      printf("ERREUR : type de commande inatendue : %d (traitement msg)\n", i_inputMsg.id);
+      printf("ERREUR : type de commande inattendue : %d (traitement msg)\n", i_inputMsg.id);
       break;
   }
 }
@@ -1272,7 +1279,7 @@ uint32_t maxCmdUs     = 0;
 uint32_t maxGetFrames = 0;
 uint32_t maxReverb    = 0;
 uint32_t maxProc      = 0;
-short workBuffer[WORK_BUFFER_SIZE / sizeof(short)]; //on fait ça pour aligner le buffer
+short workBuffer[WORK_BUFFER_SIZE / sizeof(short)]; //on fait ï¿½a pour aligner le buffer
 char* pWorkBuffer = (char*)&(workBuffer[0]);
 
 
@@ -1385,7 +1392,7 @@ void handleSoundQueueMessage(QMessage& inputMsg)
         SoundPlayer::_attackPatternAPtr.reset(new VectorFloat());
       }
 
-      LOG("Facteurs d'attaque %d\n", SoundPlayer::_attackPatternAPtr->size());
+      LOG("Facteurs d'attaque %d\n", uint32_t(SoundPlayer::_attackPatternAPtr->size()));
       break;
 
 
@@ -1428,6 +1435,7 @@ struct SExecInfo
 //std::vector<uint32_t> waitDelays;
 //#define WAIT_DELAY_MAX 200
 
+#ifndef BUILD_SIMU
 void fillSilence(snd_pcm_t* playBackHandle)
 {
   static char silenceBuffer[BUFFER_SIZE * CHANNELS * SAMPLE_DEPTH] = {0};
@@ -1438,6 +1446,7 @@ void fillSilence(snd_pcm_t* playBackHandle)
     LOG("ERREUR ecriture initiale du silence %s\n", snd_strerror (silenceRes));
   }
 }
+#endif
 
 #define TARGET_NICE -15
 
@@ -1486,7 +1495,10 @@ int main(int argc, char** argv)
   if(prevNice <= TARGET_NICE)
   {
     LOG("Relever nice : %d + %d\n", prevNice, TARGET_NICE - prevNice);
+	
+#ifndef BUILD_SIMU
     nice(TARGET_NICE - prevNice);
+#endif
   }
   else
   {
@@ -1604,8 +1616,9 @@ int main(int argc, char** argv)
   //temp
   //testPcmSettings();
 
-
+#ifndef BUILD_SIMU
   pcm_format = SND_PCM_FORMAT_S32;
+#endif
 
   struct timeval now;
   struct timeval dummy;
@@ -1631,9 +1644,10 @@ int main(int argc, char** argv)
     serialReaders.push_back(preader);
   }
 
+#ifndef BUILD_SIMU
   openPlayBack(&playback_handle);
   printf("playback : PCM state: %s\n", snd_pcm_state_name(snd_pcm_state(playback_handle)));
-
+#endif
   struct timeval tempTime;
 
 #define HIST_SIZE 2000
@@ -1667,6 +1681,8 @@ int main(int argc, char** argv)
 
     flushAllMidiIn();
 
+    LOG("Midi flushed\n");
+
 #ifdef RECORD_MIDI_COMMANDS
     gettimeofday(&lastMidiCmd, NULL);
 #endif
@@ -1688,8 +1704,10 @@ int main(int argc, char** argv)
 
     struct timeval lastWriteDate;
 
+#ifndef BUILD_SIMU
     //preremplir le buffer de silence
     fillSilence(playback_handle);
+#endif
 
     gettimeofday(&lastWriteDate, NULL);
 
@@ -1755,7 +1773,7 @@ int main(int argc, char** argv)
         }
       }
 
-      //s'il y a un aperçu en cours
+      //s'il y a un aperï¿½u en cours
       if(globalSoundPlayer.isValid())
       {
         if(globalSoundPlayer.isActive())
@@ -1903,13 +1921,13 @@ int main(int argc, char** argv)
 
         STimeInfo& timeInfo = curExecInfo.iterations[curExecInfo.iterCnt];
         timeInfo.times[0] = startWrite;
-
-#ifdef NO_SOUND
-        long res = framesLeft;
+		long res = 0;
+#if defined(NO_SOUND) or defined(BUILD_SIMU)
+        res = framesLeft;
         struct timespec ts = {0, 100000};
         nanosleep(&ts, NULL);
 #else
-        long res = snd_pcm_writei(playback_handle, &chunkWithEffects[pos], std::min(framesLeft, (uint32_t)SOUND_WRITE_SEGMENT_SIZE));
+        res = snd_pcm_writei(playback_handle, &chunkWithEffects[pos], std::min(framesLeft, (uint32_t)SOUND_WRITE_SEGMENT_SIZE));
 #endif
 
         gettimeofday(&endWrite, NULL);
@@ -1940,15 +1958,21 @@ int main(int argc, char** argv)
 
             gettimeofday(&startWrite, NULL);
             timeInfo.times[2] = startWrite;
-            int errcode = snd_pcm_recover(playback_handle, res, 1);
+            int errcode = 0;
+#ifndef BUILD_SIMU
+			errcode = snd_pcm_recover(playback_handle, res, 1);
+#endif
             LOG("Resultat recover : %d\n", errcode);
             if(errcode < 0)
             {
+#ifndef BUILD_SIMU
               LOG("ERREUR Echec recover %s\n", snd_strerror (errcode));
+#endif
             }
-
+#ifndef BUILD_SIMU
             //re-remplir le buffer son de silence
             fillSilence(playback_handle);
+#endif
 
             gettimeofday(&endWrite, NULL);
             timeInfo.times[3] = endWrite;
@@ -1963,7 +1987,9 @@ int main(int argc, char** argv)
 
             if(errcode < 0)
             {
+#ifndef BUILD_SIMU
               printf("erreur fatale %d : %s\n", errcode, snd_strerror (errcode));
+#endif
             }
 
             gettimeofday(&timeInfo.times[4], NULL);
@@ -1978,12 +2004,13 @@ int main(int argc, char** argv)
           }
           else
           {
+#ifndef BUILD_SIMU
             printf ("erreur %ld (boucle %d): %s (EAGAIN=%d, EBADFD=%d, EPIPE=%d, ESTRPIPE=%d)\n", res, loopCnt, snd_strerror (res), EAGAIN, EBADFD, EPIPE, ESTRPIPE);
-
             //on ferme et on reouvre le driver
             snd_pcm_drop(playback_handle);
             snd_pcm_close(playback_handle);
             openPlayBack(&playback_handle);
+#endif
           }
         }
         else
@@ -2183,10 +2210,12 @@ int main(int argc, char** argv)
     printf("Exception ... \n");
   }
 
+#ifndef BUILD_SIMU
   snd_pcm_drop(playback_handle);
   printf("dropped\n");
   snd_pcm_close (playback_handle);
   printf("closed\n");
+#endif
 
   for(TPSerialReaders::iterator itReader = serialReaders.begin() ; itReader != serialReaders.end() ; ++itReader)
   {

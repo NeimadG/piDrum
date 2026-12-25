@@ -77,7 +77,7 @@ void DrumKit::addNoteMapping(PlayerBase* i_pItemToMap, NoteList& i_notelist)
 {
   if(i_pItemToMap != NULL)
   {
-    printf("tenter de mapper %s sur %d note(s) : ", i_pItemToMap->getName().c_str(), i_notelist.size());
+    printf("tenter de mapper %s sur %d note(s) : ", i_pItemToMap->getName().c_str(), uint32_t(i_notelist.size()));
 
     for(NoteList::iterator it = i_notelist.begin() ; it != i_notelist.end() ; ++it)
     {

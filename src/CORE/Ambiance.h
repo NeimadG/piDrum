@@ -12,7 +12,9 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#include <FreeVerb.h>
+#ifndef BUILD_SIMU
+# include <FreeVerb.h>
+#endif
 
 typedef int32_t SampleType;
 
@@ -43,12 +45,15 @@ class Ambiance
     void setType(EAmbiance i_type)
     {
       _ambianceType = i_type;
-
+#ifndef BUILD_SIMU
       //clear de freeverb
       _freeVerb.clear();
+#endif
     }
 
+#ifndef BUILD_SIMU
     stk::FreeVerb& getFreeverb() { return _freeVerb; }
+#endif
 
   private:
     SoundBuffer      _buffer;
@@ -63,7 +68,9 @@ class Ambiance
     size_t           _slotChunkLen;
     uint32_t         _nChannels;
 
+#ifndef BUILD_SIMU
     stk::FreeVerb    _freeVerb;
+#endif
 
 };
 

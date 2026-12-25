@@ -3,7 +3,7 @@
 
 
  *
- *  Created on: 16 déc. 2016
+ *  Created on: 16 dï¿½c. 2016
  *      Author: NEi-PC7
  */
 
@@ -16,8 +16,53 @@
 #include "serial.h"
 #include "../utils.h"
 
-
 int uartFd = -1;
+#ifdef BUILD_SIMU
+
+#include <memory> // Pour std::unique_ptr
+#include "clientTCP.hpp"
+std::unique_ptr<TcpClient> g_tcpClient;
+
+void writeToSerial(const unsigned char* i_pData, uint32_t i_size)
+{
+	g_tcpClient->write(i_pData, i_size);
+}
+
+bool readSerial(unsigned char* o_buffer, uint32_t i_maxSize)
+{
+	g_tcpClient->read(o_buffer, i_maxSize);
+	return true;
+}
+
+bool openSerial(const char*)
+{
+  puts("openSerial");
+	g_tcpClient.reset(new TcpClient("127.0.0.1", 5000));
+	return true;
+}
+
+void closeSerial()
+{
+	g_tcpClient.reset();
+}
+
+const int* getSerialFd()
+{
+	if (g_tcpClient)
+	{
+		uartFd = g_tcpClient->getSerialFd();
+	}
+	else
+	{
+		puts("Pas de client TCP instanciï¿½");
+		exit(1);
+	}
+	return &uartFd;
+}
+
+#else
+
+
 void writeToSerial(const unsigned char* i_pData, uint32_t i_size)
 {
   /*
@@ -138,3 +183,4 @@ const int* getSerialFd()
   return &uartFd;
 }
 
+#endif

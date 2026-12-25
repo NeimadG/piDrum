@@ -86,7 +86,7 @@ namespace ISM
   {
     for(size_t i = 0 ; i < _txFrames.size() ; i++)
     {
-      printf("Trame %d\n", i);
+      printf("Trame %d\n", uint32_t(i));
       for(size_t j = 0 ; j < _txFrames[i].size ; j++)
       {
         printf("%02X ", _txFrames[i][j]);
@@ -787,7 +787,7 @@ namespace ISM
         }
         else
         {
-          printf("Impossible de dessiner l'element a l'index %d (nombre d'elements : %d)\n", *iter, i_items.size());
+          printf("Impossible de dessiner l'element a l'index %d (nombre d'elements : %d)\n", *iter, uint32_t(i_items.size()));
         }
 
       }
