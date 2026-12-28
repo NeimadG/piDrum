@@ -49,6 +49,14 @@ BUTTON_IDS = {
     "PLUS": 0x08,
     "MINUS": 0x04,
 }
+KEY_BUTTON_IDS = {
+    "Return": BUTTON_IDS["ENTER"],
+    "Escape": BUTTON_IDS["ESC"],
+    "Left": BUTTON_IDS["LEFT"],
+    "Right": BUTTON_IDS["RIGHT"],
+    "Up": BUTTON_IDS["PLUS"],
+    "Down": BUTTON_IDS["MINUS"],
+}
 BTN_PUSH = 0x00
 BTN_REPEAT = 0x01
 BTN_PRESSED = 0x02
@@ -1274,7 +1282,10 @@ class TkSimulator:
         self._active_button: Optional[int] = None
         self._active_token: Optional[int] = None
         self._active_widget: Optional[tk.Widget] = None
+        self._active_key: Optional[str] = None
+        self._pending_key_release: Optional[tuple[str, int]] = None
         self._repeat_timer: Optional[str] = None
+        self._key_release_timer: Optional[str] = None
         self._poll_timer: Optional[str] = None
 
         root.title("piDrum UI Simulator")
@@ -1300,13 +1311,26 @@ class TkSimulator:
                 lambda event, identifier=button_id: self._button_press(identifier, event),
             )
             button.bind("<ButtonRelease-1>", self._button_release)
+            button.bind("<KeyPress>", self._key_press, add="+")
+            button.bind("<KeyRelease>", self._key_release, add="+")
         # The pressed widget has a grab.  The root binding also covers releases
         # elsewhere in the window if a window manager declined the grab.
         root.bind("<ButtonRelease-1>", self._button_release, add="+")
+        root.bind("<KeyPress>", self._key_press, add="+")
+        root.bind("<KeyRelease>", self._key_release, add="+")
         root.protocol("WM_DELETE_WINDOW", self.close)
         self._poll_timer = root.after(50, self._poll_events)
 
     def _button_press(self, button_id: int, event: tk.Event) -> str:
+        self._flush_pending_key_release()
+        return self._start_button(button_id, event.widget, None)
+
+    def _start_button(
+        self,
+        button_id: int,
+        widget: Optional[tk.Widget],
+        key: Optional[str],
+    ) -> str:
         token = self.server.connection_token()
         if self._active_button is not None:
             # A disconnect/reconnect can happen before the queued status event
@@ -1327,15 +1351,70 @@ class TkSimulator:
             return "break"
         self._active_button = button_id
         self._active_token = token
-        self._active_widget = event.widget
-        try:
-            event.widget.grab_set()
-        except tk.TclError:
-            pass
+        self._active_widget = widget
+        self._active_key = key
+        if widget is not None:
+            try:
+                widget.grab_set()
+            except tk.TclError:
+                pass
         self._repeat_timer = self.root.after(200, self._repeat_button)
         if not self.server.is_connected(token):
             self._finish_active(send_release=False)
         return "break"
+
+    def _key_press(self, event: tk.Event) -> Optional[str]:
+        button_id = KEY_BUTTON_IDS.get(event.keysym)
+        if button_id is None:
+            return None
+
+        # X11 auto-repeat is delivered as a KeyRelease/KeyPress pair with the
+        # same timestamp.  Keep the original interaction alive when that pair
+        # arrives instead of emitting an artificial release and new push.
+        if (
+            self._active_key == event.keysym
+            and self._pending_key_release == (event.keysym, event.time)
+        ):
+            self._discard_pending_key_release()
+            return "break"
+
+        self._flush_pending_key_release()
+        return self._start_button(button_id, None, event.keysym)
+
+    def _key_release(self, event: tk.Event) -> Optional[str]:
+        if event.keysym not in KEY_BUTTON_IDS:
+            return None
+        if self._active_key != event.keysym or self._pending_key_release is not None:
+            return "break"
+
+        # Wait until idle to see whether Tk delivers the paired press generated
+        # by auto-repeat.  A genuine release completes at the next idle pass.
+        self._pending_key_release = (event.keysym, event.time)
+        self._key_release_timer = self.root.after_idle(
+            self._complete_key_release,
+            event.keysym,
+            event.time,
+        )
+        return "break"
+
+    def _discard_pending_key_release(self) -> None:
+        if self._key_release_timer is not None:
+            self.root.after_cancel(self._key_release_timer)
+            self._key_release_timer = None
+        self._pending_key_release = None
+
+    def _flush_pending_key_release(self) -> None:
+        pending = self._pending_key_release
+        if pending is not None:
+            self._complete_key_release(*pending)
+
+    def _complete_key_release(self, keysym: str, event_time: int) -> None:
+        if self._pending_key_release != (keysym, event_time):
+            return
+        self._key_release_timer = None
+        self._pending_key_release = None
+        if self._active_key == keysym:
+            self._finish_active(send_release=True)
 
     def _repeat_button(self) -> None:
         self._repeat_timer = None
@@ -1350,7 +1429,7 @@ class TkSimulator:
         self._repeat_timer = self.root.after(200, self._repeat_button)
 
     def _button_release(self, _event: tk.Event) -> str:
-        if self._active_button is not None:
+        if self._active_button is not None and self._active_key is None:
             self._finish_active(send_release=True)
         return "break"
 
@@ -1361,9 +1440,11 @@ class TkSimulator:
         if self._repeat_timer is not None:
             self.root.after_cancel(self._repeat_timer)
             self._repeat_timer = None
+        self._discard_pending_key_release()
         self._active_button = None
         self._active_token = None
         self._active_widget = None
+        self._active_key = None
         if widget is not None:
             try:
                 widget.grab_release()

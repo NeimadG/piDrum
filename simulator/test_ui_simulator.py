@@ -10,6 +10,8 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 from simulator import ui_simulator as ui
 
@@ -243,6 +245,134 @@ class DrawingTests(unittest.TestCase):
         drawing.apply(ui.DrawCommand("text", (0, 0, "A?", 1, (0, 0, 0), True)))
         self.assertTrue(canvas.items)
         self.assertTrue(all(item[1]["outline"] == "" for item in canvas.items))
+
+
+class KeyboardTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.simulator = ui.TkSimulator.__new__(ui.TkSimulator)
+        self.simulator.root = Mock()
+        self.simulator.root.after.return_value = "repeat-timer"
+        self.simulator.root.after_idle.return_value = "release-timer"
+        self.simulator.server = Mock()
+        self.simulator.server.connection_token.return_value = 7
+        self.simulator.server.is_connected.return_value = True
+        self.simulator.server.send_button.return_value = True
+        self.simulator._closed = False
+        self.simulator._active_button = None
+        self.simulator._active_token = None
+        self.simulator._active_widget = None
+        self.simulator._active_key = None
+        self.simulator._pending_key_release = None
+        self.simulator._repeat_timer = None
+        self.simulator._key_release_timer = None
+        self.simulator._poll_timer = None
+
+    @staticmethod
+    def key_event(keysym: str, event_time: int) -> SimpleNamespace:
+        return SimpleNamespace(keysym=keysym, time=event_time)
+
+    def sent_buttons(self) -> list[tuple[int, int]]:
+        return [
+            (call.args[0], call.args[1])
+            for call in self.simulator.server.send_button.call_args_list
+        ]
+
+    def run_pending_key_release(self) -> None:
+        callback, *args = self.simulator.root.after_idle.call_args.args
+        callback(*args)
+
+    def test_keyboard_mapping(self) -> None:
+        self.assertEqual(
+            ui.KEY_BUTTON_IDS,
+            {
+                "Return": ui.BUTTON_IDS["ENTER"],
+                "Escape": ui.BUTTON_IDS["ESC"],
+                "Left": ui.BUTTON_IDS["LEFT"],
+                "Right": ui.BUTTON_IDS["RIGHT"],
+                "Up": ui.BUTTON_IDS["PLUS"],
+                "Down": ui.BUTTON_IDS["MINUS"],
+            },
+        )
+
+    def test_key_press_and_release_match_button_protocol(self) -> None:
+        press = self.key_event("Return", 10)
+        self.assertEqual(self.simulator._key_press(press), "break")
+        self.assertEqual(self.sent_buttons(), [(ui.BUTTON_IDS["ENTER"], ui.BTN_PUSH)])
+        self.simulator.root.after.assert_called_once_with(200, self.simulator._repeat_button)
+
+        self.simulator._key_release(self.key_event("Return", 11))
+        self.assertEqual(len(self.sent_buttons()), 1)
+        self.run_pending_key_release()
+        self.assertEqual(
+            self.sent_buttons(),
+            [
+                (ui.BUTTON_IDS["ENTER"], ui.BTN_PUSH),
+                (ui.BUTTON_IDS["ENTER"], ui.BTN_PRESSED),
+            ],
+        )
+        self.assertIsNone(self.simulator._active_button)
+        self.simulator.root.after_cancel.assert_called_with("repeat-timer")
+
+    def test_auto_repeat_pair_keeps_one_interaction_alive(self) -> None:
+        self.simulator._key_press(self.key_event("Left", 100))
+        self.simulator._key_release(self.key_event("Left", 200))
+        release_callback, *release_args = self.simulator.root.after_idle.call_args.args
+
+        # X11 auto-repeat supplies this press immediately after the release,
+        # with the same timestamp.  It must not emit another push or release.
+        self.simulator._key_press(self.key_event("Left", 200))
+        release_callback(*release_args)  # A canceled callback is also harmless.
+        self.assertEqual(self.sent_buttons(), [(ui.BUTTON_IDS["LEFT"], ui.BTN_PUSH)])
+        self.assertEqual(self.simulator._active_key, "Left")
+
+        self.simulator._repeat_button()
+        self.assertEqual(
+            self.sent_buttons(),
+            [
+                (ui.BUTTON_IDS["LEFT"], ui.BTN_PUSH),
+                (ui.BUTTON_IDS["LEFT"], ui.BTN_REPEAT),
+            ],
+        )
+        self.simulator._key_release(self.key_event("Left", 201))
+        self.run_pending_key_release()
+        self.assertEqual(self.sent_buttons()[-1], (ui.BUTTON_IDS["LEFT"], ui.BTN_PRESSED))
+
+    def test_second_key_and_mouse_release_do_not_interrupt_key(self) -> None:
+        self.simulator._key_press(self.key_event("Up", 10))
+        self.simulator._key_press(self.key_event("Right", 11))
+        self.simulator._button_release(SimpleNamespace())
+        self.assertEqual(self.sent_buttons(), [(ui.BUTTON_IDS["PLUS"], ui.BTN_PUSH)])
+        self.assertEqual(self.simulator._active_key, "Up")
+
+        self.simulator._key_release(self.key_event("Up", 12))
+        self.run_pending_key_release()
+        self.assertEqual(
+            self.sent_buttons(),
+            [
+                (ui.BUTTON_IDS["PLUS"], ui.BTN_PUSH),
+                (ui.BUTTON_IDS["PLUS"], ui.BTN_PRESSED),
+            ],
+        )
+
+    def test_unmapped_key_is_ignored(self) -> None:
+        event = self.key_event("a", 10)
+        self.assertIsNone(self.simulator._key_press(event))
+        self.assertIsNone(self.simulator._key_release(event))
+        self.simulator.server.send_button.assert_not_called()
+
+    def test_mouse_interaction_still_works(self) -> None:
+        widget = Mock()
+        self.simulator._button_press(ui.BUTTON_IDS["ESC"], SimpleNamespace(widget=widget))
+        self.simulator._button_release(SimpleNamespace())
+        self.assertEqual(
+            self.sent_buttons(),
+            [
+                (ui.BUTTON_IDS["ESC"], ui.BTN_PUSH),
+                (ui.BUTTON_IDS["ESC"], ui.BTN_PRESSED),
+            ],
+        )
+        widget.grab_set.assert_called_once_with()
+        widget.grab_release.assert_called_once_with()
 
 
 class NetworkTests(unittest.TestCase):
