@@ -392,6 +392,9 @@ namespace ISM
             //deplacer le marqueur selectionne
 
             uint32_t& markerPos = _itemSelector == P_START_DATE_MINUTES ? _viewInfo.startFrame : _viewInfo.endFrame;
+            uint32_t& markerPosOther = _itemSelector == P_STOP_DATE_MINUTES ? _viewInfo.startFrame : _viewInfo.endFrame;
+            uint32_t  markerOtherPrev = markerPosOther;
+            int32_t   itemSelectorOther = _itemSelector == P_STOP_DATE_MINUTES ? P_START_DATE_MINUTES : P_STOP_DATE_MINUTES;
 
             uint32_t alignPos   = (HORIZONTAL_RESOLUTION * (markerPos - _viewInfo.firstFrameIndex)) / _viewInfo.nFramesInView;
 
@@ -481,6 +484,12 @@ namespace ISM
             framesToMSMS(markerPos, _timerValues[_itemSelector]);
             drawTimer(_itemSelector);
 
+            // si l'autre date a changé, mettre à jour
+            if (markerOtherPrev != markerPosOther)
+            {
+              framesToMSMS(markerPosOther, _timerValues[itemSelectorOther]);
+              drawTimer(itemSelectorOther);
+            }
           }
 
           launchComm();
