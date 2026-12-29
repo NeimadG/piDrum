@@ -665,25 +665,26 @@ namespace ISM
               case P_WAVEFORM_FRAME:
                 if((i_field.index == BTN_ENTER) && i_field.u8 == BTN_PRESSED)
                 {
-
                   switch(_selectedItemID)
                   {
                     case P_START_DATE_MINUTES:
                     case P_STOP_DATE_MINUTES:
                       {
-                        _focusedItem.push_back(_selectedItemID);
-                        ItemBase& t = *(_allItemsMap[_selectedItemID]);
-                        clearSelection();
-                        t.setSelectionArea(t.getSelX(), t.getSelY(), t.getSelWidth() - REC_TIMER_SELECTION_INC, t.getSelHeight());
-                        _selectionList.clear();
+                        if (_focusedItem.size() == 0)
+                        {
+                          _focusedItem.push_back(_selectedItemID);
+                          ItemBase& t = *(_allItemsMap[_selectedItemID]);
+                          clearSelection();
+                          t.setSelectionArea(t.getSelX(), t.getSelY(), t.getSelWidth() - REC_TIMER_SELECTION_INC, t.getSelHeight());
+                          _selectionList.clear();
 
-                        _selectionList.push_back(_selectedItemID);
-                        _selectionList.push_back(_selectedItemID + 1); //secondes
-                        _selectionList.push_back(_selectedItemID + 2); //decisecondes
-                        _selectionList.push_back(_selectedItemID + 3); //milisecondes
+                          _selectionList.push_back(_selectedItemID);
+                          _selectionList.push_back(_selectedItemID + 1); //secondes
+                          _selectionList.push_back(_selectedItemID + 2); //decisecondes
+                          _selectionList.push_back(_selectedItemID + 3); //milisecondes
 
-                        selectItem(_selectedItemID);
-
+                          selectItem(_selectedItemID);
+                        }
                       }
                       break;
 
