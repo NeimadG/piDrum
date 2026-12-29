@@ -57,6 +57,7 @@ class SoundItem
 
   private:
     uint32_t _powerSmplResolution;
+    std::string _filename;
 
   public:
     SoundItem();
@@ -65,6 +66,9 @@ class SoundItem
 
     bool load(const char* i_infile, EComplementaryProfile i_profile = E_CP_NONE, uint32_t i_powerSmplResolution = POWER_RESOLUTION_SAMPLE_COUNT);
     uint32_t getPowerSampleResolution() { return _powerSmplResolution;}
+
+    void applyDecPower(uint32_t i_powerSmplResolution = POWER_RESOLUTION_SAMPLE_COUNT);
+    std::string const & getFileName() { return _filename;}
 };
 
 typedef std::auto_ptr<SoundItem> SoundItemAutoPtr;

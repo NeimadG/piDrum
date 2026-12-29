@@ -172,6 +172,7 @@ class SoundPlayer
     //attaque specifique, utiliser la statique si NULL
     VectorFloat*               _pInstrumentAttack; //non possede par cette classe
 
+
   private:
     void computeAttackParam(SAttack& o_attackParams, uint8_t i_velocity);
 
@@ -205,9 +206,13 @@ class SoundPlayer
                                 else
                                   return 0;}
 
+    void applyDecPower(uint32_t i_powerSmplResolution);
+
     inline SPlayingContext& getActiveContext(int i) {return *_activeContexts[i];}
     inline void setAttackTable(AttackTable& i_source) {_attackTable = i_source;}
     void printActivity(const char* prefix);
+    void mix(SoundPlayer const *i_sndPlayer);
+    std::string const & getFileName(){return _sound->getFileName();}
 };
 
 typedef std::auto_ptr<SoundPlayer> SoundPlayerAutoPtr;
@@ -319,6 +324,10 @@ class GroupInstrument : public PlayerBase, public EqInstrument
 
 class HiHatSoundPlayer
 {
+  private:
+
+    EStrategy _strategy_random;
+
   public:
     uint8_t           _maxLevel;
     float             _volume;
@@ -328,6 +337,8 @@ class HiHatSoundPlayer
   public:
     HiHatSoundPlayer(std::string i_name);
     ~HiHatSoundPlayer();
+    void setStrategy(int32_t i_strategy);
+    int32_t getStrategy() const;
     void stop();
     void fadeOut(float i_fadeDuration);
     void start(float i_hitVolume);

@@ -1,7 +1,7 @@
 /*
  * RecordPageState.cpp
  *
- *  Created on: 16 déc. 2016
+ *  Created on: 16 dï¿½c. 2016
  *      Author: NEi-PC7
  */
 
@@ -279,7 +279,14 @@ namespace ISM
         {
           if(_viewInfo.startFrame >= Context::getInstance()._recordChunks.getTotalFrames())
           {
-            _viewInfo.startFrame = Context::getInstance()._recordChunks.getTotalFrames() - 1;
+            if (Context::getInstance()._recordChunks.getTotalFrames() != 0)
+            {
+              _viewInfo.startFrame = Context::getInstance()._recordChunks.getTotalFrames() - 1;
+            }
+            else
+            {
+              _viewInfo.startFrame = 0;
+            }
           }
           _viewInfo.endFrame   = _viewInfo.startFrame;
         }
@@ -356,11 +363,17 @@ namespace ISM
             }
             else if(currentMarkerPos + (newNFrames - halfNFrames) >= Context::getInstance()._recordChunks.getTotalFrames())
             {
-              newFirstFrame = Context::getInstance()._recordChunks.getTotalFrames() - newNFrames;
+              if (Context::getInstance()._recordChunks.getTotalFrames() > newNFrames)
+              {
+                newFirstFrame = Context::getInstance()._recordChunks.getTotalFrames() - newNFrames;
+              }
             }
             else
             {
-              newFirstFrame = currentMarkerPos - halfNFrames;
+              if (currentMarkerPos > halfNFrames)
+              {
+                newFirstFrame = currentMarkerPos - halfNFrames;
+              }
             }
 
             //s'il y a des choses a mettre a jour

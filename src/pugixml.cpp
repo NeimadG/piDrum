@@ -10042,7 +10042,9 @@ PUGI__NS_BEGIN
 				}
 
 				// fallthrough to type conversion
+#ifdef BUILD_SIMU
 				__attribute__((fallthrough));
+#endif
 			}
 
 			default:
@@ -10179,7 +10181,9 @@ PUGI__NS_BEGIN
 					return _data.variable->get_number();
 
 				// fallthrough to type conversion
-				__attribute__((fallthrough));
+#ifdef BUILD_SIMU
+        __attribute__((fallthrough));
+#endif
 			}
 
 			default:
@@ -10464,7 +10468,9 @@ PUGI__NS_BEGIN
 					return xpath_string::from_const(_data.variable->get_string());
 
 				// fallthrough to type conversion
-				__attribute__((fallthrough));
+#ifdef BUILD_SIMU
+        __attribute__((fallthrough));
+#endif
 			}
 
 			default:
@@ -10615,7 +10621,9 @@ PUGI__NS_BEGIN
 				}
 
 				// fallthrough to type conversion
-				__attribute__((fallthrough));
+#ifdef BUILD_SIMU
+        __attribute__((fallthrough));
+#endif
 			}
 
 			default:

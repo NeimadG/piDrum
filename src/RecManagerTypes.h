@@ -38,6 +38,7 @@ class RecChunks
     uint32_t        _totalFrames;
 
   public:
+    RecChunks();
     virtual ~RecChunks();
     void clear();
     void push_back(SRecChunk* i_pChunk);

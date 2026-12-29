@@ -1,0 +1,62 @@
+## this file is a reminder of how to use automated developpement. Ignore it.
+
+give me advice on where to describe a new feature to be implemented, and how to start developpement
++1 thought
+I’ll check the repository’s existing documentation and structure so the advice fits this project.
++1 command, 2 thoughts, 5 reads, 1 tool
+Where to describe the feature
+For this repository, I recommend a lightweight two-level approach:
+1. Use a GitHub issue for discussion, questions, and implementation tracking, if you use GitHub for the project.
+2. Keep the agreed specification in a versioned document, such as:
+docs/features/<feature-name>.md
+There is currently no docs/ or feature-specification convention, so this would be a new structure. If the feature only changes the serial UI protocol, update UI.md as well.
+A useful specification template is:
+# Feature: <name>
+
+## Goal
+What problem does this solve, and for whom?
+
+## Current behavior
+What happens today?
+
+## Proposed behavior
+What should happen, including edge cases?
+
+## Scope
+What is included and explicitly excluded?
+
+## Affected areas
+Likely source files, configuration files, and protocols.
+
+## Acceptance criteria
+- Given ..., when ..., then ...
+- The feature builds in Debug and Release.
+- Existing configurations remain compatible, or migration is documented.
+
+## Verification
+How will it be tested on the Pi and, if applicable, with the UI hardware?
+Keep the document focused on behavior and acceptance criteria; implementation details can remain in source comments and commit messages.
+How to start development
+1. Write the acceptance criteria first.
+Make them observable and testable rather than describing only implementation steps.
+2. Find the relevant code:
+- src/main.cpp: application startup and top-level flow.
+- src/UNO/: serial UI and IHM behavior.
+- src/CORE/: audio and EQ logic.
+- src/Config*.cpp and config/drumkits.xml: configuration handling.
+- framework/src/: POSIX platform support.
+3. Create an isolated branch or worktree.
+Your working tree already contains changes and untracked files, so avoid resetting or overwriting them.
+4. Implement the smallest end-to-end slice.
+For example, add one user action, its state handling, its configuration behavior, and one acceptance test scenario—not the entire feature at once.
+5. Build both configurations when practical:
+make BUILD=debug
+make
+If linking reports a missing STK library, build lib/STK/stk/src/libstk.a first as described in AGENTS.md.
+6. Verify behavior, including hardware when available.
+There is no automated test or CI setup. Run from the repository root so relative paths work:
+./piDrum
+Avoid startup.sh, shutdown.sh, and update.sh as smoke tests. After UI save actions, inspect changes to config/drumkits.xml.
+7. Update documentation and review the final diff.
+Update UI.md for protocol changes and the feature document when behavior or acceptance criteria changes.
+If you tell me the feature you want to implement, I can help turn it into a specification and identify the exact files and first implementation step.

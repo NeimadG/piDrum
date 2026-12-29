@@ -1,7 +1,7 @@
 /*
  * HiHatLvlPageState.h
  *
- *  Created on: 16 déc. 2016
+ *  Created on: 16 dï¿½c. 2016
  *      Author: NEi-PC7
  */
 
@@ -22,6 +22,7 @@ namespace ISM
         enum EParams
         {
           P_TITLE = P_FIRST_SPECIFIC_ITEM,
+          P_STRATEGY,
           P_NEW_SOUND,
 
           P_FIRST_GROUP_ITEM,
@@ -49,6 +50,7 @@ namespace ISM
         };
 
         ENewSoundType _newSound;
+        int32_t _strategy;
 
       public:
         HiHatLvlPageState(StateMachine* i_parentState);
@@ -59,6 +61,10 @@ namespace ISM
         virtual void appendNewGroup(pugi::xml_node i_node);
         virtual void updateItem(SGroup& io_grp, SLogicalGroup& io_logicalGrp);
         void rebuildSelectionList();
+        void updateStrategy();
+        void toggleStrategy();
+        void rebuildLevel();
+        void deleteAllCurrentSounds();
 
       protected:
         virtual void handleData(const ParamValue& i_field);

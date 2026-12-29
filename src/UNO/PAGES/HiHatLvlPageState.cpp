@@ -25,14 +25,16 @@ namespace ISM
   {
     HiHatLvlPageState::HiHatLvlPageState(StateMachine* i_parentState):
           PageWithList("HiHatLvlPageState", i_parentState, GROUP_SIZE, GROUP_START_Y, GROUP_SPACING, GROUP_MAX_COUNT, P_FIRST_GROUP_ITEM),
-          _newSound(NST_NONE)
+          _newSound(NST_NONE),
+          _strategy(0)
     {
       _soundNodeNames.push_back("sound");
       _selectedItem       = -1;
 
       _commonItemsSelection.push_back(CI_HEADER);
 
-      addItem(P_TITLE, new Text(63,  6, 35, 8, false, "Niveau", 1, 0, 0, 0));
+      addItem(P_TITLE, new Text(35,  6, 35, 8, false, "Niveau", 1, 0, 0, 0));
+      addItem(P_STRATEGY, new Text(110,  6, 35, 8, true, "tous", 1, 100, 100, 100));
 
 #define NOTE_INFO_Y 3
       addItem(P_NEW_SOUND, new Text(15, NOTE_INFO_Y,  10, 14, false, "+", 2, 0, 150, 0));
@@ -42,7 +44,7 @@ namespace ISM
       _groupSelectionList.push_back(II_VOLUME);
 
       _selectionList.push_back(P_NEW_SOUND);
-      _selectionList.push_back(P_TITLE);
+      _selectionList.push_back(P_STRATEGY);
     }
 
     HiHatLvlPageState::~HiHatLvlPageState()
@@ -53,93 +55,40 @@ namespace ISM
     {
       if(Context::getInstance()._itemEditSubNode)
       {
+        updateStrategy();
+
         bool newSoundValid = false;
 
         if(_newSound != NST_NONE && !Context::getInstance()._selectedFile.empty())
         {
           printf("Ajouter/MAJ le son %s (%d)\n", Context::getInstance()._selectedFile.c_str(), _newSound);
 
-          //creer le nouveau son
-          SoundItem* pSndItem = new SoundItem;
-          if(pSndItem->load(Context::getInstance()._selectedFile.c_str(), SoundItem::E_CP_DEC_POWER, POWER_RESOLUTION_SAMPLE_COUNT))
+          // mise à jour XML/GUI
+          if(_newSound == NST_NEW)
           {
-            int32_t nodeId = std::distance(Context::getInstance()._itemEditSubNode.children("sound").begin(),
-                                           Context::getInstance()._itemEditSubNode.children("sound").end());
-
-            std::ostringstream ostr;
-            ostr << Context::getInstance()._selectedFile << "_" << nodeId;
-            printf("Ajout d'un son avec le nom %s\n", ostr.str().c_str());
-            SoundItemAutoPtr sndItemAPtr(pSndItem);
-            SoundPlayer* pPlayer = new SoundPlayer(ostr.str(), sndItemAPtr, T_NORMAL, 0.0f);
-            pPlayer->_volume = 1.0f;
-            float pan = 0.5f;
-            if(Context::getInstance()._itemEditNode.attribute("pan"))
+            //creer le noeud
+            pugi::xml_node newNode = Context::getInstance()._itemEditSubNode.append_child("sound");
+            newNode.append_attribute("file").set_value(Context::getInstance()._selectedFile.c_str());
+            newNode.append_attribute("volume").set_value(1.0f);
+            newSoundValid = true;
+          }
+          else //NST_UPDATE
+          {
+            pugi::xml_node sndNode = Context::getInstance()._itemEditSubNode.child("sound");
+            uint32_t nodeCount = 0;
+            while(nodeCount < (uint32_t)_selectedItem && sndNode)
             {
-              pan = Context::getInstance()._itemEditNode.attribute("pan").as_float();
+              sndNode = sndNode.next_sibling("sound");
+              nodeCount++;
             }
-            pPlayer->updatePan(pan);
-
-            QMessage msg;
-            SUpdateMsg* pUpdtMsg = new SUpdateMsg;
-
-            pUpdtMsg->indexList[INDEX_ITEM] = Context::getInstance()._itemEditIndex;
-            if(Context::getInstance()._itemEditSubNode && Context::getInstance()._itemEditSubNode.attribute("maxlvl"))
+            if(sndNode)
             {
-              pUpdtMsg->indexList[INDEX_SOUND] = Context::getInstance()._itemEditSubNode.attribute("maxlvl").as_int();
-            }
-            else
-            {
-              pUpdtMsg->indexList[INDEX_SOUND] = HIHAT_DEFAULT_PDL_LEVEL;
-            }
-            pUpdtMsg->indexList[INDEX_SUB_ITEM] = _selectedItem;
-            pUpdtMsg->u1.pData   = (void*)pPlayer;
-
-            if(_newSound == NST_NEW)
-            {
-              msg.id      = MID_ADD_SOUND_HIHAT_INSTRUMENT;
-            }
-            else //NST_UPDATE
-            {
-              msg.id      = MID_UPDATE_SOUND_HIHAT_INSTRUMENT;
-            }
-            msg.u.pData = pUpdtMsg;
-            if(!qsend(Context::getInstance()._configManagerQueue, msg))
-            {
-              delete pPlayer;
-              //delete pSndItem; //inutile a cause des echanges d'autopointeurs
-              delete pUpdtMsg;
-            }
-            else
-            {
-              if(_newSound == NST_NEW)
-              {
-                //creer le noeud
-                pugi::xml_node newNode = Context::getInstance()._itemEditSubNode.append_child("sound");
-                newNode.append_attribute("file").set_value(Context::getInstance()._selectedFile.c_str());
-                newNode.append_attribute("volume").set_value(1.0f);
-                newSoundValid = true;
-              }
-              else //NST_UPDATE
-              {
-                pugi::xml_node sndNode = Context::getInstance()._itemEditSubNode.child("sound");
-                uint32_t nodeCount = 0;
-                while(nodeCount < (uint32_t)_selectedItem && sndNode)
-                {
-                  sndNode = sndNode.next_sibling("sound");
-                  nodeCount++;
-                }
-                if(sndNode)
-                {
-                  sndNode.attribute("file").set_value(Context::getInstance()._selectedFile.c_str());
-                }
-              }
+              sndNode.attribute("file").set_value(Context::getInstance()._selectedFile.c_str());
             }
           }
-          else
-          {
-            LOG("Echec du chargement du son %s\n", Context::getInstance()._selectedFile.c_str());
-            delete pSndItem;
-          }
+
+          rebuildLevel();
+
 
           Context::getInstance()._selectedFile.clear();
         }
@@ -175,7 +124,7 @@ namespace ISM
 
           if(selGrp == -1)
           {
-            selectItem(P_TITLE);
+            selectItem(P_STRATEGY);
           }
           else
           {
@@ -185,7 +134,7 @@ namespace ISM
         else
         {
           //selectionner le titre
-          selectItem(P_TITLE);
+          selectItem(P_STRATEGY);
         }
 
         launchComm();
@@ -194,6 +143,139 @@ namespace ISM
       Context::getInstance()._selectedFile.clear();
       _newSound     = NST_NONE;
       _selectedItem = -1;
+    }
+
+    void HiHatLvlPageState::updateStrategy()
+    {
+      _strategy = 0;
+      pugi::xml_node levelNode = Context::getInstance()._itemEditSubNode;
+      if(levelNode && levelNode.attribute("strategy") &&
+         std::string(levelNode.attribute("strategy").as_string()) == "alea")
+      {
+        _strategy = 1;
+      }
+      updateText(P_STRATEGY, _strategy == 0 ? "tous" : "alea");
+
+
+    }
+
+    void HiHatLvlPageState::deleteAllCurrentSounds()
+    {
+      // supprimer tous les sons courants
+
+      printf("Supprimer les sons de \n");
+      for(pugi::xml_node node = Context::getInstance()._itemEditSubNode.child("sound") ; node ; node = node.next_sibling("sound"))
+      {
+        QMessage msg;
+        SUpdateMsg* pUpdtMsg = new SUpdateMsg;
+        msg.id = MID_DELETE_HHIHAT_LEVEL_SOUND;
+        msg.u.pData = pUpdtMsg;
+        pUpdtMsg->indexList[INDEX_ITEM]  = Context::getInstance()._itemEditIndex;
+
+        if(Context::getInstance()._itemEditSubNode && Context::getInstance()._itemEditSubNode.attribute("maxlvl"))
+        {
+          pUpdtMsg->indexList[INDEX_SOUND] = Context::getInstance()._itemEditSubNode.attribute("maxlvl").as_int();
+        }
+        else
+        {
+          pUpdtMsg->indexList[INDEX_SOUND] = HIHAT_DEFAULT_PDL_LEVEL;
+        }
+
+        pUpdtMsg->indexList[INDEX_SUB_ITEM] = 0;
+        if(! qsend(Context::getInstance()._configManagerQueue, msg))
+        {
+          delete pUpdtMsg;
+        }
+      }
+    }
+
+    void HiHatLvlPageState::rebuildLevel()
+    {
+      pugi::xml_node levelNode = Context::getInstance()._itemEditSubNode;
+      QMessage msg;
+      SUpdateMsg* pUpdtMsg = new SUpdateMsg;
+      msg.id = MID_HHIHAT_SOUND_STRATEGY;
+      pUpdtMsg->u1.i32 = _strategy;
+      pUpdtMsg->indexList[INDEX_ITEM] = Context::getInstance()._itemEditIndex;
+      pUpdtMsg->indexList[INDEX_SUB_ITEM] = 0;
+      if(levelNode.attribute("maxlvl"))
+      {
+        pUpdtMsg->indexList[INDEX_SOUND] = levelNode.attribute("maxlvl").as_int();
+      }
+      else
+      {
+        pUpdtMsg->indexList[INDEX_SOUND] = HIHAT_DEFAULT_PDL_LEVEL;
+      }
+      msg.u.pData = pUpdtMsg;
+      if(!qsend(Context::getInstance()._configManagerQueue, msg))
+      {
+        delete pUpdtMsg;
+      }
+
+      // recharger les sons selon la bonne strategie
+      //////////////////////////////////////////////
+
+      // supprimer tous les sons courants
+      deleteAllCurrentSounds();
+
+      // charger les nouveaux sons, et envoyer
+
+      float pan = 0.5f;
+      if(Context::getInstance()._itemEditNode.attribute("pan"))
+      {
+        pan = Context::getInstance()._itemEditNode.attribute("pan").as_float();
+      }
+
+      std::list<SoundPlayer*> listSons = Context::loadHihatLevel(Context::getInstance()._itemEditSubNode,
+                                          pan,
+                                          static_cast<EStrategy>(_strategy));
+
+      for (std::list<SoundPlayer*>::iterator it = listSons.begin() ; it != listSons.end() ; ++it)
+      {
+        QMessage msg;
+        SUpdateMsg* pUpdtMsg = new SUpdateMsg;
+
+        pUpdtMsg->indexList[INDEX_ITEM] = Context::getInstance()._itemEditIndex;
+        if(Context::getInstance()._itemEditSubNode && Context::getInstance()._itemEditSubNode.attribute("maxlvl"))
+        {
+          pUpdtMsg->indexList[INDEX_SOUND] = Context::getInstance()._itemEditSubNode.attribute("maxlvl").as_int();
+        }
+        else
+        {
+          pUpdtMsg->indexList[INDEX_SOUND] = HIHAT_DEFAULT_PDL_LEVEL;
+        }
+        pUpdtMsg->indexList[INDEX_SUB_ITEM] = 0;
+        pUpdtMsg->u1.pData   = (void*)*it;
+        msg.id      = MID_ADD_SOUND_HIHAT_INSTRUMENT;
+        msg.u.pData = pUpdtMsg;
+
+        if(!qsend(Context::getInstance()._configManagerQueue, msg))
+        {
+          delete *it;
+          delete pUpdtMsg;
+        }
+      }
+    }
+
+    void HiHatLvlPageState::toggleStrategy()
+    {
+      _strategy = (_strategy == 0) ? 1 : 0;
+      const char* strategy = (_strategy == 0) ? "tous" : "alea";
+      updateText(P_STRATEGY, strategy);
+
+      pugi::xml_node levelNode = Context::getInstance()._itemEditSubNode;
+      if(levelNode)
+      {
+        pugi::xml_attribute strategyAttribute = levelNode.attribute("strategy");
+        if(!strategyAttribute)
+        {
+          strategyAttribute = levelNode.append_attribute("strategy");
+        }
+        strategyAttribute.set_value(strategy);
+
+        rebuildLevel();
+      }
+      launchComm();
     }
 
     void HiHatLvlPageState::handleData(const ParamValue& i_field)
@@ -205,22 +287,20 @@ namespace ISM
           clearAllItems();
           setParentState(IhmStateMachine::ISM_HIHAT_PROG_PAGE);
         }
-        else if(handleListScroll(i_field, P_TITLE, P_NEW_SOUND) == SR_NONE && manageSelection(i_field) == false)
+        else if(handleListScroll(i_field, P_STRATEGY, P_NEW_SOUND) == SR_NONE && manageSelection(i_field) == false)
         {
-          if(_firstLogicalGroup != 0 && (_selectedItemID == P_NEW_SOUND || _selectedItemID == P_TITLE))
+          if(_firstLogicalGroup != 0 && (_selectedItemID == P_NEW_SOUND || _selectedItemID == P_STRATEGY))
           {
             resetGroupDisplay();
           }
 
           switch(_selectedItemID)
           {
-            case P_TITLE:
-              if(i_field.index == BTN_MINUS && i_field.u8 == BTN_PRESSED)
+            case P_STRATEGY:
+              if((i_field.index == BTN_PLUS || i_field.index == BTN_MINUS || i_field.index == BTN_ENTER) &&
+                 i_field.u8 == BTN_PRESSED)
               {
-                //il faut effacer les elements
-                clearAllItems();
-
-                setParentState(IhmStateMachine::ISM_HIHAT_PROG_PAGE);
+                toggleStrategy();
               }
               break;
 
@@ -265,29 +345,16 @@ namespace ISM
                   }
                   else if(i_field.index == BTN_ESC && i_field.u8 == BTN_LONG_PRESSED)
                   {
-                    QMessage msg;
-                    SUpdateMsg* pUpdtMsg = new SUpdateMsg;
-                    msg.id = MID_DELETE_HHIHAT_LEVEL_SOUND;
-                    msg.u.pData = pUpdtMsg;
-                    pUpdtMsg->indexList[INDEX_ITEM]  = Context::getInstance()._itemEditIndex;
-                    if(Context::getInstance()._itemEditSubNode && Context::getInstance()._itemEditSubNode.attribute("maxlvl"))
-                    {
-                      pUpdtMsg->indexList[INDEX_SOUND] = Context::getInstance()._itemEditSubNode.attribute("maxlvl").as_int();
-                    }
-                    else
-                    {
-                      pUpdtMsg->indexList[INDEX_SOUND] = HIHAT_DEFAULT_PDL_LEVEL;
-                    }
-                    pUpdtMsg->indexList[INDEX_SUB_ITEM] = groupId + _firstLogicalGroup;
-                    if(! qsend(Context::getInstance()._configManagerQueue, msg))
-                    {
-                      delete pUpdtMsg;
-                    }
 
                     selectItem(NO_SELECTION);
                     Context::getInstance()._itemEditSubNode.remove_child(logicalGroup.xmlNode);
 
                     deleteSelectedGroup();
+
+                    //supprimer tous les sons à la main, car rebuildLevel lit le fichier XML final, donc n'a pas le bon nombre de sons
+                    deleteAllCurrentSounds();
+
+                    rebuildLevel();
 
                     rebuildSelectionList();
                   }
@@ -433,7 +500,7 @@ namespace ISM
 
       _selectionList.clear();
       _selectionList.push_back(P_NEW_SOUND);
-      _selectionList.push_back(P_TITLE);
+      _selectionList.push_back(P_STRATEGY);
 
       for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
       {

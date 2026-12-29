@@ -46,13 +46,14 @@
 		<drumkit name="kit1">
 			<hihat_instrument name="HiHat1_i" volume="0.25" pan="0.370000005">
 				<cymbals hitnoteid="HH_i" levelnoteid="HHPedal" autolevel="2" autolevelthreshold="4" autolevelenabled="false">
-					<level maxlvl="0x14" volume="1">
+					<level maxlvl="0x14" volume="1" strategy="alea">
 						<sound file="snds/TD3/TD3_HH01_OpCtr.wav" volume="1" />
+						<sound file="snds/Hihat/hh2pedalsplash.wav" volume="1" />
 					</level>
-					<level maxlvl="0x28" volume="1">
+					<level maxlvl="0x28" volume="1" strategy="alea">
 						<sound file="snds/TD3/TD3_HH01_MedCtr.wav" volume="1" />
 					</level>
-					<level volume="1">
+					<level volume="1" strategy="alea">
 						<sound file="snds/TD3/TD3_HH01_ClCtr.wav" volume="1" />
 					</level>
 				</cymbals>
@@ -1468,6 +1469,7 @@
 				</effects>
 			</simple_instrument>
 		</drumkit>
+		<drumkit name="kit__0" />
 	</drumkits>
 	<equalizers>
 		<config>

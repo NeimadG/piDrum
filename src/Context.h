@@ -270,6 +270,9 @@ class Context
     bool sendUpdtMsgStr(int32_t i_messageID, std::string i_str, int32_t i_index1, int32_t i_index2 = 0, int32_t i_index3 = 0);
     bool sendSimpleIntMsg(int32_t i_messageID, int i_i);
 
+
+    static std::list<SoundPlayer*> loadHihatLevel(pugi::xml_node& i_node, float i_pan, EStrategy i_strategy);
+
   private:
     SimpleInstrument* loadSimpleInstrument(pugi::xml_node& i_node, NoteList& o_noteList);
     HiHatPedal*       loadHiHatPedal(pugi::xml_node& i_node, NoteList& o_noteList);

@@ -486,6 +486,7 @@ void manageCommand(int i_msgID, void* i_pData)
     case MID_UPDATE_SOUND_HIHAT_INSTRUMENT:
     case MID_DELETE_HHIHAT_LEVEL_SOUND:
     case MID_UPDATE_SOUND_VOLUME_HIHAT_INSTRUMENT:
+    case MID_HHIHAT_SOUND_STRATEGY:
     case MID_REASSIGN_HIHAT_LEVEL_ID:
     case MID_DELETE_HHIHAT_LEVEL_GROUP:
     case MID_ADD_HIHAT_EMPTY_LEVEL:
@@ -935,6 +936,7 @@ void manageCommand(int i_msgID, void* i_pData)
                 case MID_UPDATE_HIHAT_LEVEL_VOLUME :
                 case MID_DELETE_HHIHAT_LEVEL_SOUND:
                 case MID_UPDATE_SOUND_VOLUME_HIHAT_INSTRUMENT:
+                case MID_HHIHAT_SOUND_STRATEGY:
                 case MID_ADD_SOUND_HIHAT_INSTRUMENT:
                 case MID_UPDATE_SOUND_HIHAT_INSTRUMENT:
                 case MID_DELETE_HHIHAT_LEVEL_GROUP:
@@ -1003,6 +1005,13 @@ void manageCommand(int i_msgID, void* i_pData)
                             {
                               levelIt->second->_sounds[updtMsg.indexList[INDEX_SUB_ITEM]]->_volume = updtMsg.u1.f;
                             }
+                          }
+                          break;
+
+                        case MID_HHIHAT_SOUND_STRATEGY:
+                          if(levelIt != hhPlayer->_cymbalSounds._sounds.end() && levelIt->second != NULL)
+                          {
+                            levelIt->second->setStrategy(updtMsg.u1.i32);
                           }
                           break;
 
@@ -1332,6 +1341,7 @@ void handleSoundQueueMessage(QMessage& inputMsg)
     case MID_UPDATE_SOUND_HIHAT_INSTRUMENT:
     case MID_DELETE_HHIHAT_LEVEL_SOUND:
     case MID_UPDATE_SOUND_VOLUME_HIHAT_INSTRUMENT:
+    case MID_HHIHAT_SOUND_STRATEGY:
     case MID_REASSIGN_HIHAT_LEVEL_ID:
     case MID_DELETE_HHIHAT_LEVEL_GROUP:
     case MID_ADD_HIHAT_EMPTY_LEVEL:

@@ -387,6 +387,34 @@ void SoundPlayer::addActiveSoundAt(uint32_t i_soundPos, uint32_t i_attackFactorO
   }
 }
 
+// additionner le son de i_sndPlayer dans l'objet local
+void SoundPlayer::mix(SoundPlayer const *i_sndPlayer)
+{
+  // redimensionner si besoin le buffer local
+  _sound->_buffer.reserve(std::max(_sound->_buffer.nElems, i_sndPlayer->_sound->_buffer.nElems));
+
+  if (_sound->_buffer.nElems < _sound->_buffer.nMaxElems )
+  {
+    memset(&_sound->_buffer[_sound->_buffer.nElems], 0, sizeof(float) * (_sound->_buffer.nMaxElems - _sound->_buffer.nElems));
+  }
+
+  for(uint32_t i = 0 ; i < i_sndPlayer->_sound->_buffer.nElems ; i += 2)
+  {
+    _sound->_buffer[i    ] += i_sndPlayer->_sound->_buffer[i    ] * i_sndPlayer->_volumeL;
+    _sound->_buffer[i + 1] += i_sndPlayer->_sound->_buffer[i + 1] * i_sndPlayer->_volumeR;
+  }
+}
+
+
+void SoundPlayer::applyDecPower(uint32_t i_powerSmplResolution)
+{
+  if(_sound.get() != NULL)
+  {
+    _sound->applyDecPower(i_powerSmplResolution);
+  }
+}
+
+
 template<typename TYPE1, typename TYPE2>
 float interp(TYPE1 i_x1, TYPE2 i_y1, TYPE1 i_x2, TYPE2 i_y2, TYPE1 i_x)
 {
@@ -897,11 +925,22 @@ void GroupInstrument::updateEq(bool i_use, float i_b1, float i_b2, float i_b3)
 }
 
 HiHatSoundPlayer::HiHatSoundPlayer(std::string i_name):
+    _strategy_random(e_strategy_tous),
     _maxLevel(HIHAT_DEFAULT_PDL_LEVEL),
     _volume(1.0f),
     _name(i_name)
 {
 
+}
+
+void HiHatSoundPlayer::setStrategy(int32_t i_strategy)
+{
+  _strategy_random = (i_strategy == e_strategy_alea) ? e_strategy_alea : e_strategy_tous;
+}
+
+int32_t HiHatSoundPlayer::getStrategy() const
+{
+  return static_cast<int32_t>(_strategy_random);
 }
 
 HiHatSoundPlayer::~HiHatSoundPlayer()
@@ -940,12 +979,28 @@ void HiHatSoundPlayer::start(float i_hitVolume)
 {
   float triggerVolume = i_hitVolume * _volume;
 //  LOG("Start HiHat %f (%f*%f)\n", triggerVolume, i_hitVolume, _volume);
+
+  size_t selectedSound = 0;
+  if(_strategy_random == e_strategy_alea)
+  {
+    selectedSound = static_cast<size_t>(rand()) % _sounds.size();
+  }
+
+  size_t currentSound = 0;
   for(SoundPlayerVector::iterator it = _sounds.begin() ; it != _sounds.end() ; ++it)
   {
     if(*it != NULL)
     {
-//      LOG(" HH %s\n", (*it)->getName().c_str());
-      (*it)->addActiveSound(triggerVolume, i_hitVolume);
+      if(_strategy_random == e_strategy_tous || currentSound == selectedSound)
+      {
+//        LOG(" HH %s\n", (*it)->getName().c_str());
+        (*it)->addActiveSound(triggerVolume, i_hitVolume);
+        if(_strategy_random == e_strategy_alea)
+        {
+          break;
+        }
+      }
+      currentSound++;
     }
   }
 }

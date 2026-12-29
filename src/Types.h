@@ -15,6 +15,12 @@
 
 typedef std::vector<std::string> stringVector;
 
+enum EStrategy
+{
+  e_strategy_tous = 0,
+  e_strategy_alea = 1,
+};
+
 struct SAttackTablePoint
 {
     uint32_t ms;

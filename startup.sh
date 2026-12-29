@@ -44,7 +44,7 @@ run_pidum () {
     #echo  "====================== Nouvelle execution ============================" >> log_pidrum.txt
     #echo  "======================================================================" >> log_pidrum.txt
     #echo  "======================================================================" >> log_pidrum.txt
-    #./piDrum -t $portList 2>&1 >> log_pidrum.txt  &
+    ./piDrum -t $portList 2>&1 >> log_pidrum.txt  &
   else
     ./piDrum $portList 2>&1 > /dev/null &
   fi

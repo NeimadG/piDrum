@@ -441,6 +441,66 @@ void Context::loadVolumeLaw(pugi::xml_node i_node, VolumeLaw& o_volLaw)
   }
 }
 
+std::list<SoundPlayer*> Context::loadHihatLevel(pugi::xml_node& i_node, float i_pan, EStrategy i_strategy)
+{
+  std::list<SoundPlayer*> listeSndPlayers;
+
+  //iterer les sons
+  int32_t sndIdx = 0;
+  for (pugi::xml_node itsnd = i_node.child("sound"); itsnd; itsnd = itsnd.next_sibling("sound"))
+  {
+    std::string path;
+    if(itsnd.attribute("file"))
+    {
+      path = itsnd.attribute("file").as_string();
+    }
+
+    //preparer le son
+    SoundItemAutoPtr sndItem(new SoundItem());
+    if(sndItem->load(path.c_str()))
+    {
+      std::ostringstream ostr;
+      ostr << path << "_" << sndIdx;
+      SoundPlayer* pSndPlayer = new SoundPlayer(ostr.str(), sndItem, T_NORMAL, 0.0f);
+      pSndPlayer->_volume = 1.0f;
+
+      if(itsnd.attribute("volume"))
+      {
+        pSndPlayer->_volume = itsnd.attribute("volume").as_float();
+      }
+
+      pSndPlayer->updatePan(i_pan);
+      listeSndPlayers.push_back(pSndPlayer);
+    }
+    sndIdx++;
+  }
+
+  // si le but est de jouer tous les sons à la fin, les fusionner
+  if ((i_strategy == e_strategy_tous) && (listeSndPlayers.size() > 0))
+  {
+    std::list<SoundPlayer*>::iterator first = listeSndPlayers.begin();
+    std::list<SoundPlayer*>::iterator it = first;
+    std::advance(it, 1);
+    while(it != listeSndPlayers.end())
+    {
+      (*first)->mix(*it);
+      delete *it;
+      ++ it;
+    }
+
+    std::list<SoundPlayer*> listeSndPlayersMix;
+    listeSndPlayersMix.push_back(*first);
+    listeSndPlayers = listeSndPlayersMix;
+  }
+
+  for (std::list<SoundPlayer*>::iterator it = listeSndPlayers.begin() ; it != listeSndPlayers.end() ; ++it)
+  {
+    (*it)->applyDecPower(POWER_RESOLUTION_SAMPLE_COUNT);
+  }
+
+  return listeSndPlayers;
+}
+
 HihatPlayer* Context::loadHihatInstrument(pugi::xml_node& i_node, NoteList& o_noteList)
 {
   HihatPlayer* pPlayer = new HihatPlayer();
@@ -520,6 +580,7 @@ HihatPlayer* Context::loadHihatInstrument(pugi::xml_node& i_node, NoteList& o_no
       autolevelEnabled = cymbalsNode.attribute("autolevelenabled").as_bool();
     }
 
+
     //iterer les levels
     for (pugi::xml_node itlvl = cymbalsNode.child("level"); itlvl; itlvl = itlvl.next_sibling("level"))
     {
@@ -539,36 +600,20 @@ HihatPlayer* Context::loadHihatInstrument(pugi::xml_node& i_node, NoteList& o_no
         pHiHatSndPlayer->_volume = itlvl.attribute("volume").as_float();
       }
 
-      //iterer les sons
-      int32_t sndIdx = 0;
-      for (pugi::xml_node itsnd = itlvl.child("sound"); itsnd; itsnd = itsnd.next_sibling("sound"))
+      pHiHatSndPlayer->setStrategy(0);
+      if(itlvl.attribute("strategy") && std::string(itlvl.attribute("strategy").as_string()) == "alea")
       {
-        std::string path;
-        if(itsnd.attribute("file"))
-        {
-          path = itsnd.attribute("file").as_string();
-        }
+        pHiHatSndPlayer->setStrategy(1);
+      }
 
-        //preparer le son
-        SoundItemAutoPtr sndItem(new SoundItem());
-        if(sndItem->load(path.c_str(), SoundItem::E_CP_DEC_POWER, POWER_RESOLUTION_SAMPLE_COUNT))
-        {
-          std::ostringstream ostr;
-          ostr << path << "_" << sndIdx;
-          SoundPlayer* pSndPlayer = new SoundPlayer(ostr.str(), sndItem, T_NORMAL, 0.0f);
-          pSndPlayer->_volume = 1.0f;
+      std::list<SoundPlayer*> listSons = loadHihatLevel(itlvl, pPlayer->_pan, static_cast<EStrategy>(pHiHatSndPlayer->getStrategy()));
 
-          if(itsnd.attribute("volume"))
-          {
-            pSndPlayer->_volume = itsnd.attribute("volume").as_float();
-          }
-
-          pSndPlayer->updatePan(pPlayer->_pan);
-          pHiHatSndPlayer->_sounds.push_back(pSndPlayer);
-        }
-        sndIdx++;
+      for (std::list<SoundPlayer*>::iterator it = listSons.begin() ; it != listSons.end() ; ++it)
+      {
+        pHiHatSndPlayer->_sounds.push_back(*it);
       }
     }
+
     //faire ca apres car la validite depend du nombre de niveaux
     pPlayer->_cymbalSounds.setAutolevelRef(autolevelIndex);
     pPlayer->_cymbalSounds._autolevelThreshold = autolevelThreshold;

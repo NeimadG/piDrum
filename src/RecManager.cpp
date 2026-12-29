@@ -25,6 +25,12 @@ RecChunks::~RecChunks()
   clear();
 }
 
+
+RecChunks::RecChunks()
+{
+  _totalFrames = 0;
+}
+
 void RecChunks::clear()
 {
   _totalFrames = 0;
