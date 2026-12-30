@@ -1,5 +1,6 @@
 #!/bin/sh
 
+sudo mount -o remount,rw /
 cp -v bin/Release/piDrum /opt/piDrum/
 cp -v config/* /opt/piDrum/config/
 cp -v startup.sh /opt/piDrum/

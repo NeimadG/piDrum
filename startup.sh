@@ -8,6 +8,7 @@
 # Voir piDrum dans les répertoire /etc/rcX.d
 # ajouter le service au démarrage : sudo update-rc.d piDrum defaults (avec le fichier /etc/init.d/piDrum existant)
 # Pour supprimer le service piDrum : sudo update-rc.d piDrum disable
+# pour remonter en RW : sudo mount -o remount,rw /
 
 trouverTty () {
 local usbDesc=`lsusb | grep $1`
@@ -71,20 +72,20 @@ run_pidum () {
 }
 
 #temporairement, remonter en RW
-mount -o remount,rw / ; fs_mode=$(mount | sed -n -e "s/^.* on \/ .*(\(r[w|o]\).*/\1/p")
+#mount -o remount,rw / ; fs_mode=$(mount | sed -n -e "s/^.* on \/ .*(\(r[w|o]\).*/\1/p")
 
 #configuration de la carte son
 chmod u+rwx ./configure_piDrum.sh
 chmod u+rwx ./rpi-cirrus-functions.sh
 ./configure_piDrum.sh > /dev/null 2>&1
 
-echo  ""                                                                       >> log_piDrum.txt
-echo  `date`                                                                   >> log_piDrum.txt
-echo  "======================================================================" >> log_piDrum.txt
-echo  "======================================================================" >> log_piDrum.txt
-echo  "================================ BOOT ================================" >> log_piDrum.txt
-echo  "======================================================================" >> log_piDrum.txt
-echo  "======================================================================" >> log_piDrum.txt
+#echo  ""                                                                       >> log_piDrum.txt
+#echo  `date`                                                                   >> log_piDrum.txt
+#echo  "======================================================================" >> log_piDrum.txt
+#echo  "======================================================================" >> log_piDrum.txt
+#echo  "================================ BOOT ================================" >> log_piDrum.txt
+#echo  "======================================================================" >> log_piDrum.txt
+#echo  "======================================================================" >> log_piDrum.txt
 
 touch /tmp/piDrum_running.txt
 chmod uga+rw /tmp/piDrum_running.txt
