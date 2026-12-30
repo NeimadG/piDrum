@@ -1,0 +1,31 @@
+#!/bin/sh
+
+### BEGIN INIT INFO
+# Provides:          piDrum
+# Required-Start:    
+# Required-Stop:     
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: piDrum
+### END INIT INFO
+
+case $1 in
+        start)
+                bash -c "cd /opt/piDrum ; ./startup.sh" &
+                ;;
+        stop)
+        		echo "Appel du stop" >> /tmp/piDrum_boucle.txt
+                bash -c "cd /opt/piDrum ; ./shutdown.sh"
+                ;;
+        status)
+                if [ -f /tmp/pidrum_running.txt ] ; then
+                  echo "piDrum running"
+                else
+                  echo "piDrum stopped"
+                fi
+                ;;
+        *)
+                echo "Usage: $0 {start|stop|status}"
+                exit 2
+                ;;
+esac

@@ -1,5 +1,14 @@
 #!/bin/bash
 
+#Notice
+# demarrage : sudo service piDrum start
+# arret : sudo service piDrum stop
+# Pour ajouter le service piDrum de manière à ce que piDrum démarre automatiquement : 
+# Script /etc/init.d/piDrum (copie de piDrum_service)
+# Voir piDrum dans les répertoire /etc/rcX.d
+# ajouter le service au démarrage : sudo update-rc.d piDrum defaults (avec le fichier /etc/init.d/piDrum existant)
+# Pour supprimer le service piDrum : sudo update-rc.d piDrum disable
+
 trouverTty () {
 local usbDesc=`lsusb | grep $1`
 if [ -z "$usbDesc" ] ; then
@@ -14,6 +23,7 @@ fi
 }
 
 run_pidum () {
+
   #s'il y a un peripherique USB connecte sur le port 2, activer la sauvegarde des traces
   numUsb=`ls /dev/serial/by-path/ | sed 's/.*0:1\.\(.\).*/\1/' | grep 2`
 
@@ -31,20 +41,20 @@ run_pidum () {
 
   if [ ! -z "$numUsb" ] ; then
 	#sauvegarder le fichier de log precedent
-	cp log_pidrum.txt log_pidrum.pre_exec.txt
+	cp log_piDrum.txt log_piDrum.pre_exec.txt
 	
-    mv log_pidrum.txt log_pidrum.txt.tmp
-    tail -c 10000000 log_pidrum.txt.tmp > log_pidrum.txt
-    rm -f log_pidrum.txt.tmp
+    mv log_piDrum.txt log_piDrum.txt.tmp
+    tail -c 10000000 log_piDrum.txt.tmp > log_piDrum.txt
+    rm -f log_piDrum.txt.tmp
     
-    #echo  ""                                                                       >> log_pidrum.txt
-    #echo  `date`                                                                   >> log_pidrum.txt
-    #echo  "======================================================================" >> log_pidrum.txt
-    #echo  "======================================================================" >> log_pidrum.txt
-    #echo  "====================== Nouvelle execution ============================" >> log_pidrum.txt
-    #echo  "======================================================================" >> log_pidrum.txt
-    #echo  "======================================================================" >> log_pidrum.txt
-    ./piDrum -t $portList 2>&1 >> log_pidrum.txt  &
+    #echo  ""                                                                       >> log_piDrum.txt
+    #echo  `date`                                                                   >> log_piDrum.txt
+    #echo  "======================================================================" >> log_piDrum.txt
+    #echo  "======================================================================" >> log_piDrum.txt
+    #echo  "====================== Nouvelle execution ============================" >> log_piDrum.txt
+    #echo  "======================================================================" >> log_piDrum.txt
+    #echo  "======================================================================" >> log_piDrum.txt
+    ./piDrum -t $portList 2>&1 >> log_piDrum.txt  &
   else
     ./piDrum $portList 2>&1 > /dev/null &
   fi
@@ -55,7 +65,7 @@ run_pidum () {
   chrt -f -p 99 `pgrep -x piDrum`
   
   wait
-  echo `date`" stop" >> /tmp/pidrum_arret.txt
+  echo `date`" stop" >> /tmp/piDrum_arrete.txt
   #ecrire tout ce qu'il y a a ecrire
   sync
 }
@@ -68,25 +78,25 @@ chmod u+rwx ./configure_piDrum.sh
 chmod u+rwx ./rpi-cirrus-functions.sh
 ./configure_piDrum.sh > /dev/null 2>&1
 
-echo  ""                                                                       >> log_pidrum.txt
-echo  `date`                                                                   >> log_pidrum.txt
-echo  "======================================================================" >> log_pidrum.txt
-echo  "======================================================================" >> log_pidrum.txt
-echo  "================================ BOOT ================================" >> log_pidrum.txt
-echo  "======================================================================" >> log_pidrum.txt
-echo  "======================================================================" >> log_pidrum.txt
+echo  ""                                                                       >> log_piDrum.txt
+echo  `date`                                                                   >> log_piDrum.txt
+echo  "======================================================================" >> log_piDrum.txt
+echo  "======================================================================" >> log_piDrum.txt
+echo  "================================ BOOT ================================" >> log_piDrum.txt
+echo  "======================================================================" >> log_piDrum.txt
+echo  "======================================================================" >> log_piDrum.txt
 
-touch /tmp/pidrum_running.txt
-chmod uga+rw /tmp/pidrum_running.txt
-
+touch /tmp/piDrum_running.txt
+chmod uga+rw /tmp/piDrum_running.txt
 
 #boucle pour relancer automatiquement
-while [ ! -s /tmp/pidrum_running.txt ]
+while [ -f /tmp/piDrum_running.txt ]
 do
   run_pidum
   sleep 1
 done
 
-echo "" > /tmp/pidrum_arrete.txt
+echo "" > /tmp/piDrum_arrete.txt
+echo "piDrum arrete"
 
 
