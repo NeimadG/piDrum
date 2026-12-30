@@ -1,7 +1,7 @@
 /*
  * ProgPageState.cpp
  *
- *  Created on: 16 déc. 2016
+ *  Created on: 16 dï¿½c. 2016
  *      Author: NEi-PC7
  */
 
@@ -26,16 +26,18 @@ namespace ISM
 
     ProgPageState::ProgPageState(StateMachine* i_parentState):
           PageWithList("ProgPageState", i_parentState, GROUP_SIZE, GROUP_START_Y, GROUP_SPACING, GROUP_MAX_COUNT, P_FIRST_GROUP_ITEM),
-          _creatingNewSound(false)
+          _creatingNewSound(false),
+          _strategy(e_strategy_tous)
     {
       _soundNodeNames.push_back("sound");
 
       _commonItemsSelection.push_back(CI_HEADER);
 
-      addItem(P_TITLE, new Text(43,  1,  78, 8, false,  "programmation", 1,  0,  0,  0));
-      addItem(P_HIT_VELOCITY,    new Text(15, 11,  12, 8, false,   "..", 1, 50, 50, 255));
-      addItem(P_HIT_NOTE_ID,     new Text(42, 11,  12, 8, false,   "..", 1, 50, 50, 255));
-      addItem(P_HIT_NOTE_NAME,   new Text(71, 11,  12, 8, false,   "hit note", 1, 50, 50, 255));
+      addItem(P_TITLE, new Text(15,  1,  78, 8, false,  "programmation", 1,  0,  0,  0));
+      addItem(P_STRATEGY, new Text(120, 2, 25, 7, true, "tous", 1, 100, 100, 100));
+      addItem(P_HIT_VELOCITY,    new Text(15, 12,  12, 8, false,   "..", 1, 50, 50, 255));
+      addItem(P_HIT_NOTE_ID,     new Text(42, 12,  12, 8, false,   "..", 1, 50, 50, 255));
+      addItem(P_HIT_NOTE_NAME,   new Text(71, 12,  12, 8, false,   "hit note", 1, 50, 50, 255));
 
 #define NOTE_INFO_Y 42
       addItem(P_ITEM_NAME,     new Text(20, 23, 135, 16, false, Context::getInstance()._itemEditNode.attribute("name").as_string(), 2, 0, 0, 0));
@@ -61,6 +63,7 @@ namespace ISM
       _selectionList.push_back(P_FADE_DURATION);
       _selectionList.push_back(P_NOTE_ID);
       _selectionList.push_back(P_NOTE_NAME);
+      _selectionList.push_back(P_STRATEGY);
     }
 
     ProgPageState::~ProgPageState()
@@ -204,15 +207,23 @@ namespace ISM
           Context::popSelection();
           setParentState(IhmStateMachine::ISM_KIT_PAGE);
         }
-        else if(handleListScroll(i_field, P_NOTE_NAME, P_ITEM_NAME) == SR_NONE && manageSelection(i_field) == false)
+        else if(handleListScroll(i_field, P_STRATEGY, P_ITEM_NAME) == SR_NONE && manageSelection(i_field) == false)
         {
-          if(_firstLogicalGroup != 0 && (_selectedItemID == P_NOTE_NAME || _selectedItemID == P_ITEM_NAME))
+          if(_firstLogicalGroup != 0 && (_selectedItemID == P_NOTE_NAME || _selectedItemID == P_ITEM_NAME || _selectedItemID == P_STRATEGY))
           {
             resetGroupDisplay();
           }
 
           switch(_selectedItemID)
           {
+            case P_STRATEGY:
+              if((i_field.index == BTN_PLUS || i_field.index == BTN_ENTER || i_field.index == BTN_MINUS) &&
+                 i_field.u8 == BTN_PRESSED)
+              {
+                toggleStrategy();
+              }
+              break;
+
             case P_ITEM_NAME:
               if(i_field.index == BTN_ENTER && i_field.u8 == BTN_PRESSED)
               {
@@ -686,6 +697,7 @@ namespace ISM
       _selectionList.push_back(P_FADE_DURATION);
       _selectionList.push_back(P_NOTE_ID);
       _selectionList.push_back(P_NOTE_NAME);
+      _selectionList.push_back(P_STRATEGY);
 
       for(Groups::iterator it = _groups.begin() ; it != _groups.end() ; ++it)
       {
@@ -771,7 +783,42 @@ namespace ISM
 
         ostrFade << (int)(Context::getInstance()._itemEditFadeDuration * 100.0f + 0.5f);
         updateText(P_FADE_DURATION, ostrFade.str());
+
+        updateStrategy();
       }
+    }
+
+    void ProgPageState::updateStrategy()
+    {
+      _strategy = e_strategy_tous;
+      pugi::xml_node soundsNode = Context::getInstance()._itemEditSubNode;
+      if(soundsNode && soundsNode.attribute("strategy") &&
+         std::string(soundsNode.attribute("strategy").as_string()) == "alea")
+      {
+        _strategy = e_strategy_alea;
+      }
+      updateText(P_STRATEGY, _strategy == e_strategy_tous ? "tous" : "alea");
+    }
+
+    void ProgPageState::toggleStrategy()
+    {
+      _strategy = (_strategy == e_strategy_tous) ? e_strategy_alea : e_strategy_tous;
+      const char* strategy = (_strategy == e_strategy_tous) ? "tous" : "alea";
+      updateText(P_STRATEGY, strategy);
+
+      pugi::xml_node soundsNode = Context::getInstance()._itemEditSubNode;
+      if(soundsNode)
+      {
+        pugi::xml_attribute strategyAttribute = soundsNode.attribute("strategy");
+        if(!strategyAttribute)
+        {
+          strategyAttribute = soundsNode.append_attribute("strategy");
+        }
+        strategyAttribute.set_value(strategy);
+        Context::getInstance().sendUpdtMsgInt(MID_SIMPLE_SOUND_STRATEGY, _strategy,
+                                            Context::getInstance()._itemEditIndex);
+      }
+      launchComm();
     }
 
     bool ProgPageState::setNewSound(uint32_t i_nodeId, SLogicalGroup& i_loGrp)

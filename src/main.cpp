@@ -477,6 +477,7 @@ void manageCommand(int i_msgID, void* i_pData)
     case MID_UPDATE_SOUND_SIMPLE_INSTRUMENT:
     case MID_DELETE_SOUND_SIMPLE_INSTRUMENT:
     case MID_ADD_SOUND_SIMPLE_INSTRUMENT:
+    case MID_SIMPLE_SOUND_STRATEGY:
     case MID_ADD_SOUND_HHPDL_INSTRUMENT:
     case MID_UPDATE_HIHAT_LEVEL_VOLUME:
     case MID_CHANGE_HIHAT_LEVEL_VALUE:
@@ -744,6 +745,13 @@ void manageCommand(int i_msgID, void* i_pData)
                   if(pSoundPlayer)
                   {
                     pSoundPlayer->_volume = updtMsg.u1.f;
+                  }
+                  break;
+
+                case MID_SIMPLE_SOUND_STRATEGY:
+                  if(pPlayerBase->getType() == INST_SIMPLE)
+                  {
+                    static_cast<SimpleInstComponent*>(pPlayerBase)->setStrategy(updtMsg.u1.i32);
                   }
                   break;
 
@@ -1332,6 +1340,7 @@ void handleSoundQueueMessage(QMessage& inputMsg)
     case MID_UPDATE_SOUND_SIMPLE_INSTRUMENT:
     case MID_DELETE_SOUND_SIMPLE_INSTRUMENT:
     case MID_ADD_SOUND_SIMPLE_INSTRUMENT:
+    case MID_SIMPLE_SOUND_STRATEGY:
     case MID_ADD_SOUND_HHPDL_INSTRUMENT:
     case MID_UPDATE_HIHAT_LEVEL_VOLUME:
     case MID_CHANGE_HIHAT_LEVEL_VALUE:

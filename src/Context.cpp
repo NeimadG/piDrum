@@ -920,6 +920,12 @@ SimpleInstrument* Context::loadSimpleInstrument(pugi::xml_node& i_node, NoteList
   pugi::xml_node soundsNode = i_node.child("sounds");
   if(soundsNode)
   {
+    if(soundsNode.attribute("strategy") &&
+       std::string(soundsNode.attribute("strategy").as_string()) == "alea")
+    {
+      pPlayer->setStrategy(e_strategy_alea);
+    }
+
     for (pugi::xml_node it = soundsNode.child("sound"); it; it = it.next_sibling("sound"))
     {
       uint8_t min    = 0;

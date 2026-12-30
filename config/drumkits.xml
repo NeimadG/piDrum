@@ -140,7 +140,7 @@
 				</effects>
 			</group_instrument>
 			<simple_instrument name="Kick1" noteid="kick" pan="0.5" volume="0.399999976" fade_duration="0">
-				<sounds>
+				<sounds strategy="tous">
 					<sound file="snds/Kick/k26.wav" min="0" max="0x7F" volume="1">
 						<attack />
 					</sound>
@@ -1469,7 +1469,6 @@
 				</effects>
 			</simple_instrument>
 		</drumkit>
-		<drumkit name="kit__0" />
 	</drumkits>
 	<equalizers>
 		<config>
@@ -1624,5 +1623,5 @@
 		<effect name="rev_att" roomsize="0.309999049" damping="0.619999886" width="0.329999149" mix="0.119999684" attack_gain="3" attack_duration="100" />
 	</effects>
 	<metronome vol="114" tempo="150" subdiv="1" bar_length="1" profile="5" />
-	<record vol="0.209999993" />
+	<record vol="0.219999999" />
 </config>

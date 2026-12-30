@@ -271,6 +271,9 @@ class EqInstrument
 
 class SimpleInstComponent : public PlayerBase
 {
+  private:
+    EStrategy _strategy;
+
   public:
     float                    _fadeDuration;
     SimpleSoundPlayerPtrList _soundList;
@@ -279,6 +282,8 @@ class SimpleInstComponent : public PlayerBase
     SimpleInstComponent(EInstrumentType i_type);
     virtual ~SimpleInstComponent();
 
+    void setStrategy(int32_t i_strategy);
+    int32_t getStrategy() const;
     void trigger(uint8_t i_velocity, float i_volume = 1.0f);
     void fade(uint8_t i_velocity);
     void updateFade(float i_newFade);
