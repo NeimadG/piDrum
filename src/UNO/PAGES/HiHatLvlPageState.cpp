@@ -1,7 +1,7 @@
 /*
  * ProgPageState.cpp
  *
- *  Created on: 16 déc. 2016
+ *  Created on: 16 dï¿½c. 2016
  *      Author: NEi-PC7
  */
 
@@ -88,7 +88,6 @@ namespace ISM
           }
 
           rebuildLevel();
-
 
           Context::getInstance()._selectedFile.clear();
         }
@@ -191,26 +190,6 @@ namespace ISM
 
     void HiHatLvlPageState::rebuildLevel()
     {
-      pugi::xml_node levelNode = Context::getInstance()._itemEditSubNode;
-      QMessage msg;
-      SUpdateMsg* pUpdtMsg = new SUpdateMsg;
-      msg.id = MID_HHIHAT_SOUND_STRATEGY;
-      pUpdtMsg->u1.i32 = _strategy;
-      pUpdtMsg->indexList[INDEX_ITEM] = Context::getInstance()._itemEditIndex;
-      pUpdtMsg->indexList[INDEX_SUB_ITEM] = 0;
-      if(levelNode.attribute("maxlvl"))
-      {
-        pUpdtMsg->indexList[INDEX_SOUND] = levelNode.attribute("maxlvl").as_int();
-      }
-      else
-      {
-        pUpdtMsg->indexList[INDEX_SOUND] = HIHAT_DEFAULT_PDL_LEVEL;
-      }
-      msg.u.pData = pUpdtMsg;
-      if(!qsend(Context::getInstance()._configManagerQueue, msg))
-      {
-        delete pUpdtMsg;
-      }
 
       // recharger les sons selon la bonne strategie
       //////////////////////////////////////////////
@@ -226,7 +205,7 @@ namespace ISM
         pan = Context::getInstance()._itemEditNode.attribute("pan").as_float();
       }
 
-      std::list<SoundPlayer*> listSons = Context::loadHihatLevel(Context::getInstance()._itemEditSubNode,
+      std::list<SoundPlayer*> listSons = Context::loadMultiSound(Context::getInstance()._itemEditSubNode,
                                           pan,
                                           static_cast<EStrategy>(_strategy));
 
@@ -273,7 +252,26 @@ namespace ISM
         }
         strategyAttribute.set_value(strategy);
 
-        rebuildLevel();
+        pugi::xml_node levelNode = Context::getInstance()._itemEditSubNode;
+        QMessage msg;
+        SUpdateMsg* pUpdtMsg = new SUpdateMsg;
+        msg.id = MID_HHIHAT_SOUND_STRATEGY;
+        pUpdtMsg->u1.i32 = _strategy;
+        pUpdtMsg->indexList[INDEX_ITEM] = Context::getInstance()._itemEditIndex;
+        pUpdtMsg->indexList[INDEX_SUB_ITEM] = 0;
+        if(levelNode.attribute("maxlvl"))
+        {
+          pUpdtMsg->indexList[INDEX_SOUND] = levelNode.attribute("maxlvl").as_int();
+        }
+        else
+        {
+          pUpdtMsg->indexList[INDEX_SOUND] = HIHAT_DEFAULT_PDL_LEVEL;
+        }
+        msg.u.pData = pUpdtMsg;
+        if(!qsend(Context::getInstance()._configManagerQueue, msg))
+        {
+          delete pUpdtMsg;
+        }
       }
       launchComm();
     }

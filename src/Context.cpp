@@ -441,7 +441,7 @@ void Context::loadVolumeLaw(pugi::xml_node i_node, VolumeLaw& o_volLaw)
   }
 }
 
-std::list<SoundPlayer*> Context::loadHihatLevel(pugi::xml_node& i_node, float i_pan, EStrategy i_strategy)
+std::list<SoundPlayer*> Context::loadMultiSound(pugi::xml_node& i_node, float i_pan, EStrategy i_strategy)
 {
   std::list<SoundPlayer*> listeSndPlayers;
 
@@ -475,23 +475,6 @@ std::list<SoundPlayer*> Context::loadHihatLevel(pugi::xml_node& i_node, float i_
     sndIdx++;
   }
 
-  // si le but est de jouer tous les sons à la fin, les fusionner
-  if ((i_strategy == e_strategy_tous) && (listeSndPlayers.size() > 0))
-  {
-    std::list<SoundPlayer*>::iterator first = listeSndPlayers.begin();
-    std::list<SoundPlayer*>::iterator it = first;
-    std::advance(it, 1);
-    while(it != listeSndPlayers.end())
-    {
-      (*first)->mix(*it);
-      delete *it;
-      ++ it;
-    }
-
-    std::list<SoundPlayer*> listeSndPlayersMix;
-    listeSndPlayersMix.push_back(*first);
-    listeSndPlayers = listeSndPlayersMix;
-  }
 
   for (std::list<SoundPlayer*>::iterator it = listeSndPlayers.begin() ; it != listeSndPlayers.end() ; ++it)
   {
@@ -606,7 +589,7 @@ HihatPlayer* Context::loadHihatInstrument(pugi::xml_node& i_node, NoteList& o_no
         pHiHatSndPlayer->setStrategy(1);
       }
 
-      std::list<SoundPlayer*> listSons = loadHihatLevel(itlvl, pPlayer->_pan, static_cast<EStrategy>(pHiHatSndPlayer->getStrategy()));
+      std::list<SoundPlayer*> listSons = loadMultiSound(itlvl, pPlayer->_pan, static_cast<EStrategy>(pHiHatSndPlayer->getStrategy()));
 
       for (std::list<SoundPlayer*>::iterator it = listSons.begin() ; it != listSons.end() ; ++it)
       {

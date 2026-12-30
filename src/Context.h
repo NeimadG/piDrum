@@ -271,7 +271,7 @@ class Context
     bool sendSimpleIntMsg(int32_t i_messageID, int i_i);
 
 
-    static std::list<SoundPlayer*> loadHihatLevel(pugi::xml_node& i_node, float i_pan, EStrategy i_strategy);
+    static std::list<SoundPlayer*> loadMultiSound(pugi::xml_node& i_node, float i_pan, EStrategy i_strategy);
 
   private:
     SimpleInstrument* loadSimpleInstrument(pugi::xml_node& i_node, NoteList& o_noteList);
