@@ -86,7 +86,7 @@ void DWfViewInfo::update()
     firstFrameIndex = 0;
   }
 
-  uint32_t frameResolution = nFramesInView / HORIZONTAL_RESOLUTION;
+  uint32_t frameResolution = std::max(1U, nFramesInView / HORIZONTAL_RESOLUTION);
   VectorFloat tempFrames;
   tempFrames.assign(frameResolution * CHANNELS, 0.0f);
 
