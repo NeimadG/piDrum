@@ -501,6 +501,7 @@ void manageCommand(int i_msgID, void* i_pData)
     case MID_SET_GROUP_VOLUME_LAW:
     case MID_ADD_SOUND_GROUP_INSTRUMENT:
     case MID_ADD_GROUP_INSTRUMENT_EMPTY_GROUP:
+    case MID_GROUP_SOUND_STRATEGY:
     case MID_ENABLE_AUTOLEVEL:
     case MID_UPDATE_ATTACK_SIMPLE_INSTRUMENT:
     case MID_SET_INST_EQ:
@@ -736,6 +737,24 @@ void manageCommand(int i_msgID, void* i_pData)
                     pSoundPlayer->setAttackTable(*pTable);
 
                     delete pTable;
+                  }
+                  break;
+
+                case MID_GROUP_SOUND_STRATEGY:
+                  {
+                    if(pPlayerBase->getType() == INST_GROUP)
+                    {
+                      GroupInstrument* pGroupInstrument = static_cast<GroupInstrument*>(pPlayerBase);
+                      if(size_t(updtMsg.indexList[INDEX_SUB_ITEM]) < pGroupInstrument->_instruments.size())
+                      {
+                        SimpleInstComponentPtrList::iterator simpleIt = pGroupInstrument->_instruments.begin();
+                        std::advance(simpleIt, updtMsg.indexList[INDEX_SUB_ITEM]);
+                        if(*simpleIt != NULL)
+                        {
+                          (*simpleIt)->setStrategy(updtMsg.u1.i32);
+                        }
+                      }
+                    }
                   }
                   break;
 
@@ -1361,6 +1380,7 @@ void handleSoundQueueMessage(QMessage& inputMsg)
     case MID_SET_GROUP_VOLUME_LAW:
     case MID_ADD_SOUND_GROUP_INSTRUMENT:
     case MID_ADD_GROUP_INSTRUMENT_EMPTY_GROUP:
+    case MID_GROUP_SOUND_STRATEGY:
     case MID_ENABLE_AUTOLEVEL:
     case MID_UPDATE_ATTACK_SIMPLE_INSTRUMENT:
     case MID_SET_INST_EQ:

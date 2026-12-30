@@ -85,6 +85,7 @@ enum EMessageId
   MID_RECORD_SET_RANGE,
 
   MID_HHIHAT_SOUND_STRATEGY,
+  MID_GROUP_SOUND_STRATEGY,
 };
 
 union UUpdtMsgItem

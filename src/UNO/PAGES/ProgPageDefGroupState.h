@@ -23,6 +23,7 @@ namespace ISM
         enum EParams
         {
           P_TITLE = P_FIRST_SPECIFIC_ITEM,
+          P_STRATEGY,
           P_HELP,
           P_NEW_SOUND,
           P_ITEM_NAME,
@@ -47,6 +48,7 @@ namespace ISM
 
         logGrpMap     _logicalGroupMaps;
         bool          _creatingNewSound;
+        int32_t       _strategy;
 
 
       public:
@@ -59,6 +61,8 @@ namespace ISM
         virtual void updateItem(SGroup& io_grp, SLogicalGroup& io_logicalGrp);
         void rebuildSelectionList();
         void updateHeader();
+        void updateStrategy();
+        void toggleStrategy();
         void updateNote(pugi::xml_node i_oldNoteNode, uint8_t i_oldNoteId, std::string& i_newNoteName, uint8_t i_newNoteId, std::string& o_strId);
         bool setNewSound(uint32_t i_nodeId, SLogicalGroup& i_loGrp);
 

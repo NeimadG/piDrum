@@ -636,14 +636,16 @@ void EqInstrument::updateEqualizer(bool i_use, float i_b1, float i_b2, float i_b
 
 SimpleInstComponent::SimpleInstComponent():
     PlayerBase(INST_SIMPLE, "", 0.5f, 1.0f),
-    _fadeDuration(0.0f)
+    _fadeDuration(0.0f),
+    _strategy(e_strategy_tous)
 {
 
 }
 
 SimpleInstComponent::SimpleInstComponent(EInstrumentType i_type):
   PlayerBase(i_type, "", 0.5f, 1.0f),
-  _fadeDuration(0.0f)
+  _fadeDuration(0.0f),
+  _strategy(e_strategy_tous)
 {
 
 }
@@ -660,16 +662,54 @@ SimpleInstComponent::~SimpleInstComponent()
 }
 
 
+void SimpleInstComponent::setStrategy(int32_t i_strategy)
+{
+  _strategy = (i_strategy == e_strategy_alea) ? e_strategy_alea : e_strategy_tous;
+}
+
+int32_t SimpleInstComponent::getStrategy() const
+{
+  return static_cast<int32_t>(_strategy);
+}
+
 void SimpleInstComponent::trigger(uint8_t i_velocity, float i_volume)
 {
   float resultVolume = i_volume * _volume * _volumeLaw.getValue(i_velocity);
 //  LOG("Trigger Simple instrument %d %f (%f, vl %f)\n", i_velocity, i_volume, resultVolume, _volumeLaw.getValue(i_velocity));
+
+  size_t selectedSound = 0;
+  if(_strategy == e_strategy_alea)
+  {
+    size_t eligibleSoundCount = 0;
+    for(SimpleSoundPlayerPtrList::iterator it = _soundList.begin() ; it != _soundList.end() ; ++it)
+    {
+      if(*it != NULL && i_velocity >= (*it)->_minVelocity && i_velocity <= (*it)->_maxVelocity)
+      {
+        eligibleSoundCount++;
+      }
+    }
+
+    if(eligibleSoundCount == 0)
+    {
+      return;
+    }
+    selectedSound = static_cast<size_t>(rand()) % eligibleSoundCount;
+  }
+
+  size_t currentSound = 0;
   for(SimpleSoundPlayerPtrList::iterator it = _soundList.begin() ; it != _soundList.end() ; ++it)
   {
-    //LOG(" %s %d %d\n", (*it)->_name.c_str(), (*it)->_minVelocity, (*it)->_maxVelocity)
-    if(i_velocity >= (*it)->_minVelocity && i_velocity <= (*it)->_maxVelocity)
+    if(*it != NULL && i_velocity >= (*it)->_minVelocity && i_velocity <= (*it)->_maxVelocity)
     {
-      (*it)->addActiveSound(resultVolume, 1.0f, i_velocity);
+      if(_strategy != e_strategy_alea || currentSound == selectedSound)
+      {
+        (*it)->addActiveSound(resultVolume, 1.0f, i_velocity);
+        if(_strategy == e_strategy_alea)
+        {
+          break;
+        }
+      }
+      currentSound++;
     }
   }
 }

@@ -746,6 +746,12 @@ GroupInstrument*  Context::loadGroupInstrument(pugi::xml_node& i_node, NoteList&
 
     //les sons du groupe
     pugi::xml_node soundsNode = grpIt.child("sounds");
+    pSimpleInst->setStrategy(e_strategy_tous);
+    if(soundsNode && soundsNode.attribute("strategy") &&
+       std::string(soundsNode.attribute("strategy").as_string()) == "alea")
+    {
+      pSimpleInst->setStrategy(e_strategy_alea);
+    }
     if(soundsNode)
     {
       for (pugi::xml_node it = soundsNode.child("sound"); it; it = it.next_sibling("sound"))
