@@ -9,6 +9,7 @@ import socket
 import tempfile
 import time
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -171,6 +172,7 @@ class ConfigurationTests(unittest.TestCase):
             self.assertEqual(config.portMidi, 1235)
             self.assertEqual(config.scale, 1)
             self.assertEqual(config.fonts, ui.DEFAULT_FONTS)
+            self.assertEqual(config.drumkits, ui.DEFAULT_DRUMKITS_PATH)
 
             path = self.write_config(
                 directory,
@@ -197,6 +199,8 @@ class ConfigurationTests(unittest.TestCase):
             {"port": 5000, "portMidi": 5001, "display": {"scale": 0}},
             {"port": 5000, "portMidi": 5001, "fonts": {"1": {"height": 0, "advance": 6}}},
             {"port": 5000, "portMidi": 5001, "fonts": {"256": {"height": 8, "advance": 6}}},
+            {"port": 5000, "portMidi": 5001, "drumkits": ""},
+            {"port": 5000, "portMidi": 5001, "drumkits": 42},
         ]
         with tempfile.TemporaryDirectory() as directory:
             for value in bad_values:
@@ -207,6 +211,50 @@ class ConfigurationTests(unittest.TestCase):
             path.write_text("{", encoding="utf-8")
             with self.assertRaises(ui.ConfigurationError):
                 ui.load_config(path)
+
+
+class NoteLoadingTests(unittest.TestCase):
+    def test_loads_direct_and_input_note_codes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "drumkits.xml"
+            path.write_text(
+                """<config><notes>
+                <note code="0x26" id="snare" name="Caisse Claire" />
+                <note id="HH_o" name="Charleston i">
+                  <input code="0x1A" /><input code="0x16" />
+                </note>
+                </notes></config>""",
+                encoding="utf-8",
+            )
+            notes = ui.load_notes(path)
+
+        self.assertEqual([note.code for note in notes], [0x26, 0x1A])
+        self.assertEqual(notes[0].label, "Caisse Claire (0x26)")
+        self.assertEqual(notes[1].label, "Charleston i (0x1A)")
+
+    def test_supplied_drumkits_contains_every_note(self) -> None:
+        notes = ui.load_notes(ui.DEFAULT_DRUMKITS_PATH)
+        root = ET.parse(ui.DEFAULT_DRUMKITS_PATH).getroot()
+        expected_count = len(root.find("notes").findall("note"))
+        self.assertEqual(len(notes), expected_count)
+        self.assertIn(0x1A, [note.code for note in notes])
+        self.assertIn(0x2E, [note.code for note in notes])
+
+    def test_invalid_note_definitions_are_rejected(self) -> None:
+        invalid_documents = [
+            "<config />",
+            "<config><notes><note id=\"missing\" /></notes></config>",
+            "<config><notes><note code=\"0x80\" /></notes></config>",
+            "<config><notes><note code=\"xyz\" /></notes></config>",
+            "<config><notes>",
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "drumkits.xml"
+            for document in invalid_documents:
+                with self.subTest(document=document):
+                    path.write_text(document, encoding="utf-8")
+                    with self.assertRaises(ui.ConfigurationError):
+                        ui.load_notes(path)
 
 
 class FakeCanvas:
@@ -375,6 +423,37 @@ class KeyboardTests(unittest.TestCase):
         widget.grab_release.assert_called_once_with()
 
 
+class MidiControlTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.simulator = ui.TkSimulator.__new__(ui.TkSimulator)
+        self.simulator.note_codes = [0x26, 0x28]
+        self.simulator.note_selector = Mock()
+        self.simulator.note_selector.current.return_value = 1
+        self.simulator.velocity_entry = Mock()
+        self.simulator.velocity_entry.get.return_value = "64"
+        self.simulator.midi_server = Mock()
+        self.simulator.midi_server.connection_token.return_value = 7
+        self.simulator.midi_server.send_note_on.return_value = True
+        self.simulator.midi_status_label = Mock()
+
+    def test_send_uses_selected_note_and_velocity(self) -> None:
+        self.simulator._send_note_on()
+        self.simulator.midi_server.send_note_on.assert_called_once_with(0x28, 64, 7)
+
+    def test_invalid_velocity_does_not_send(self) -> None:
+        for value in ("", "abc", "-1", "128", "1.5"):
+            with self.subTest(value=value):
+                self.simulator.velocity_entry.get.return_value = value
+                self.simulator.midi_server.send_note_on.reset_mock()
+                self.simulator._send_note_on()
+                self.simulator.midi_server.send_note_on.assert_not_called()
+
+    def test_disconnected_client_does_not_send(self) -> None:
+        self.simulator.midi_server.connection_token.return_value = None
+        self.simulator._send_note_on()
+        self.simulator.midi_server.send_note_on.assert_not_called()
+
+
 class NetworkTests(unittest.TestCase):
     def test_socket_ack_and_serialized_button_frames(self) -> None:
         port = unused_port()
@@ -421,42 +500,67 @@ class NetworkTests(unittest.TestCase):
             server.close()
 
 
-class ConnectionOnlyServerTests(unittest.TestCase):
-    def test_client_disconnect_restarts_listening_without_data_exchange(self) -> None:
+class MidiServerTests(unittest.TestCase):
+    def test_note_on_bytes_and_reconnect_lifecycle(self) -> None:
         port = unused_port()
-        logger = logging.getLogger(f"connection-only-test-{id(self)}")
+        logger = logging.getLogger(f"midi-server-test-{id(self)}")
         logger.addHandler(logging.NullHandler())
-        server = ui.ConnectionOnlyServer("127.0.0.1", port, logger)
+        server = ui.MidiServer("127.0.0.1", port, logger)
         clients = []
         try:
+            self.assertIsNone(server.connection_token())
+            self.assertFalse(server.send_note_on(0x26, 100))
             server.start()
             first = socket.create_connection(("127.0.0.1", port), timeout=2)
             clients.append(first)
             first.settimeout(2)
             self.assertTrue(wait_until(server.is_connected))
+            first_token = server.connection_token()
+            self.assertIsNotNone(first_token)
 
-            # The auxiliary server must not send an ACK or any other frame.
+            # No unsolicited bytes, ACK, or framing are added to the MIDI stream.
             first.settimeout(0.15)
             with self.assertRaises(socket.timeout):
                 first.recv(1)
+            first.settimeout(2)
+            self.assertTrue(server.send_note_on(0x26, 100, first_token))
+            self.assertEqual(receive_exact(first, 3), bytes((0x90, 0x26, 100)))
+            self.assertTrue(server.send_note_on(0x28, 64, first_token))
+            self.assertEqual(receive_exact(first, 3), bytes((0x90, 0x28, 64)))
 
-            # Bytes are not consumed as a protocol; the connection remains
+            # Client bytes are not consumed as a protocol; the connection stays
             # active until the client itself disconnects.
             first.sendall(b"not a protocol message")
             time.sleep(0.1)
-            self.assertTrue(server.is_connected())
+            self.assertTrue(server.is_connected(first_token))
             first.close()
             self.assertTrue(wait_until(lambda: not server.is_connected()))
+            self.assertFalse(server.send_note_on(0x26, 100, first_token))
 
             second = socket.create_connection(("127.0.0.1", port), timeout=2)
             clients.append(second)
             second.settimeout(2)
             self.assertTrue(wait_until(server.is_connected))
+            second_token = server.connection_token()
+            self.assertNotEqual(second_token, first_token)
+            self.assertFalse(server.send_note_on(0x26, 100, first_token))
+            self.assertTrue(server.send_note_on(0x3C, 127, second_token))
+            self.assertEqual(receive_exact(second, 3), bytes((0x90, 0x3C, 127)))
             second.close()
             self.assertTrue(wait_until(lambda: not server.is_connected()))
         finally:
             for client in clients:
                 client.close()
+            server.close()
+
+    def test_note_and_velocity_validation(self) -> None:
+        server = ui.MidiServer("127.0.0.1", unused_port(), logging.getLogger("midi-validation"))
+        try:
+            for note, velocity in ((-1, 100), (128, 100), (60, -1), (60, 128)):
+                with self.subTest(note=note, velocity=velocity):
+                    with self.assertRaises(ValueError):
+                        server.send_note_on(note, velocity)
+        finally:
             server.close()
 
 

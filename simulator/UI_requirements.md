@@ -2,11 +2,11 @@
 
 ## 1. Purpose and scope
 
-The UI simulator is a standalone Python 3 program using Tkinter for its GUI. It implements the UI simulator TCP protocol described in [`UI_client.md`](UI_client.md). It displays the drawing commands received from a piDrum UI client and provides controls for the six normal buttons.
+The UI simulator is a standalone Python 3 program using Tkinter for its GUI. It implements the UI simulator TCP protocol described in [`UI_client.md`](UI_client.md). It displays the drawing commands received from a piDrum UI client, provides controls for the six normal buttons, and sends MIDI `NOTE_ON` commands to a connected MIDI client.
 
-The simulator is a development aid; it does not add TCP support to the C++ piDrum application. The repository's current C++ UI code uses a serial link, so protocol tests must use a scripted TCP client unless a separate TCP adapter is supplied.
+The simulator is a development aid; it does not add TCP support to the C++ piDrum application. The repository's current C++ UI code uses a serial link, so drawing-protocol tests must use a scripted TCP client unless a separate TCP adapter is supplied. The C++ simulator build can connect to the MIDI listener as its MIDI client.
 
-It also opens a second, connection-only TCP listener on `portMidi`. That listener accepts one client at a time, does not consume or send application data, and resumes listening after the client disconnects. Its application protocol is intentionally left unspecified for this version.
+It also opens a second TCP listener on `portMidi`. That listener accepts one client at a time, resumes listening after the client disconnects, and sends raw three-byte MIDI `NOTE_ON` messages to the connected client.
 
 The following scope decisions are normative for this version:
 
@@ -14,7 +14,7 @@ The following scope decisions are normative for this version:
 - Each TCP listener accepts one client connection at a time.
 - Use a fixed logical drawing canvas of **160 × 128 pixels**, with `(0, 0)` at the top-left.
 - The canvas may be displayed at an integer scale for readability, but scaling must not change protocol coordinates.
-- Provide the six normal buttons only. Do not provide direct-button or debug-string controls in this version.
+- Provide the six normal buttons and the MIDI `NOTE_ON` controls below them. Do not provide direct-button or debug-string controls in this version.
 - Use a fixed-width, monochrome ASCII bitmap font without anti-aliasing.
 - Reset the canvas, drawing state, and partial protocol/text state when a client connects again.
 - Log and recover from malformed input rather than terminating the program.
@@ -32,6 +32,7 @@ One JSON file contains the TCP settings, the optional GUI scale, and the font-si
   "host": "127.0.0.1",
   "port": 5000,
   "portMidi": 5001,
+  "drumkits": "../config/drumkits.xml",
   "display": {
     "scale": 3
   },
@@ -49,7 +50,8 @@ Fields have the following meaning:
 | --- | --- | --- |
 | `host` | No | Address on which both TCP listeners bind. Default: `127.0.0.1`. |
 | `port` | Yes | UI TCP listening port, from 1 through 65535. There is no implicit port fallback; the configured value must be used. The value `5000` in the example is not a protocol default. |
-| `portMidi` | Yes | Connection-only TCP listening port, from 1 through 65535. It must use the same host as `port` and must differ from it. |
+| `portMidi` | Yes | MIDI TCP listening port, from 1 through 65535. It must use the same host as `port` and must differ from it. |
+| `drumkits` | No | Path to `drumkits.xml`. Default: the repository's `config/drumkits.xml`. A relative override is resolved beside the selected JSON file. |
 | `display.scale` | No | Positive integer used only to enlarge the Tkinter canvas. Default: `1`. The logical canvas remains 160 × 128. |
 | `fonts` | No | Mapping from the decimal `SC_TEXT_SIZE` value to the font's pixel `height` and fixed character `advance`. If omitted, the default table below is used. Entries in the file override the corresponding defaults. |
 
@@ -63,7 +65,7 @@ The default font table is:
 
 These metrics correspond to a fixed 5 × 7 ASCII bitmap font with one pixel of spacing, scaled by 1, 2, and 4 respectively. The glyph shapes are implementation details, but every character must have the configured fixed advance and the rendering must not use anti-aliasing. Additional font IDs may be added to the JSON table.
 
-Invalid JSON, missing/invalid required fields, invalid font metrics, or an unavailable listening address must produce a clear error and a nonzero startup exit. The program must not silently use a different port.
+Invalid JSON, missing/invalid required fields, invalid font metrics, an unreadable or invalid `drumkits.xml`, or an unavailable listening address must produce a clear error and a nonzero startup exit. The program must not silently use a different port or omit notes that cannot be assigned a valid MIDI code.
 
 A typical invocation is:
 
@@ -75,10 +77,11 @@ python3 simulator/ui_simulator.py --config simulator/ui_simulator.json
 
 ### Layout
 
-The main window is split into two parts:
+The main window has the following areas:
 
 - **Top:** a Tkinter canvas on which all received drawing commands are rendered.
 - **Bottom:** buttons labeled `ENTER`, `ESC`, `LEFT`, `RIGHT`, `PLUS`, and `MINUS`, operable by mouse or keyboard.
+- **Below the existing buttons:** a note dropdown, a MIDI velocity textbox, and a `Send NOTE_ON` button, followed by a small MIDI connection/status indication.
 
 ### Keyboard controls
 
@@ -97,7 +100,7 @@ Keyboard interactions use the same push, repeat, and release behavior as mouse i
 
 Operating-system/Tkinter automatic key repeating must not produce additional `BTN_PUSH`/`BTN_PRESSED` pairs. A held key must produce protocol repeats only from the simulator's 200 ms timer. Unmapped keys are ignored.
 
-A small connection-status indication (for example, `Waiting for client` or `Client connected`) is required. A debug panel and direct-button controls are not required.
+A small UI connection-status indication (for example, `Waiting for client` or `Client connected`) and a separate MIDI connection-status indication are required. A debug panel and direct-button controls are not required.
 
 Tkinter must remain responsive while TCP data is received. Socket reads and writes must not block the GUI event loop; network input should be handled separately and GUI updates scheduled on Tkinter's main thread. Outgoing bytes must be serialized so that frames cannot be interleaved.
 
@@ -111,9 +114,19 @@ Tkinter must remain responsive while TCP data is received. Socket reads and writ
 
 Button events are sent only while a client is connected. A button interaction started while disconnected is ignored. Disconnecting cancels any active repeat timer and does not generate a release event on the closed connection.
 
-### Connection-only auxiliary listener
+### MIDI listener and NOTE_ON controls
 
-The listener on `portMidi` uses the same host as the UI listener. It accepts one client at a time, does not consume or send application data, and resumes accepting clients after a disconnect. No auxiliary protocol is defined in this version.
+The listener on `portMidi` uses the same host as the UI listener. It accepts one client at a time and resumes accepting clients after a disconnect. This interface is a raw MIDI byte stream: it does not use the UI magic/length framing, acknowledgements, or a hello handshake.
+
+At startup, the simulator reads every `note` below the `notes` node in `drumkits.xml` and places it in the dropdown. The dropdown displays the note name and code. A note's decimal or hexadecimal `code` attribute supplies its MIDI code. If that attribute is absent, as for `HH_o` and `HH_i` in the supplied configuration, the first nested `input` code is used. A missing/invalid code or a code outside 0 through 127 is a startup error rather than silently omitting the note.
+
+The velocity textbox accepts a decimal integer from 0 through 127 and defaults to `100`. Pressing `Send NOTE_ON` with a connected MIDI client queues exactly these three bytes, in order:
+
+```text
+0x90  selected_note_code  selected_velocity
+```
+
+`0x90` is `NOTE_ON` on MIDI channel 1; the note and velocity are data bytes. No UI frame header or ACK is added. If no MIDI client is connected, or the selection/velocity is invalid, nothing is sent and the MIDI status area explains the problem. Messages queued for a disconnected client are discarded so they cannot leak to a later connection. Socket writes remain on the MIDI network thread; the Tkinter thread only validates input and queues messages.
 
 ## 4. TCP framing
 
@@ -238,6 +251,10 @@ For example, a raw `BTN_LEFT`/`BTN_PUSH` event is:
 
 `SC_DIRECT_BUTTONS` (`0x0D`) and `SC_DBG_STR` (`0x0E`) are described in `UI_client.md` for protocol completeness, but generating them is outside this simulator version's scope.
 
+### MIDI server to client
+
+The separate `portMidi` connection uses raw MIDI bytes rather than the framed event protocol above. Each `Send NOTE_ON` action emits `90 note_code velocity` (three bytes) to the currently connected MIDI client, as specified in section 3.
+
 ## 7. Malformed input and resynchronization
 
 The simulator must log protocol errors to the console with enough context to diagnose them (for example, the byte offset, frame length, command ID, and reason). It must not crash or freeze the GUI.
@@ -264,4 +281,7 @@ The implementation is considered complete when it can demonstrate all of the fol
 - Enter, Escape, and the four arrow keys activate their specified buttons with the same press/repeat/release behavior as mouse input; automatic key-repeat events do not create extra protocol interactions.
 - Only one client is active; disconnecting and reconnecting resets the canvas and all drawing/partial-text state.
 - Malformed magic, lengths, commands, and payloads are logged and recovered from without crashing or blocking the GUI.
-- A Tkinter smoke test can open the window and display the canvas and normal-button panel.
+- The note dropdown contains every node below `notes` in `drumkits.xml`; direct and nested-input note codes are loaded correctly.
+- The velocity textbox rejects non-integer and out-of-range values, and `Send NOTE_ON` emits exactly `90 note_code velocity` only to the currently connected MIDI client.
+- MIDI messages do not leak across disconnect/reconnect, and the new controls appear below the six existing buttons.
+- A Tkinter smoke test can open the window and display the canvas, normal-button panel, and MIDI controls.

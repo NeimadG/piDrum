@@ -17,7 +17,9 @@ import select
 import socket
 import sys
 import threading
+import xml.etree.ElementTree as ET
 import tkinter as tk
+from tkinter import ttk
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -28,6 +30,7 @@ ACK_FRAME = MAGIC + bytes((6, 0x0C))
 CANVAS_WIDTH = 160
 CANVAS_HEIGHT = 128
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().with_name("ui_simulator.json")
+DEFAULT_DRUMKITS_PATH = Path(__file__).resolve().parent.parent / "config" / "drumkits.xml"
 
 SC_BACKGROUND = 0x01
 SC_NOFILL = 0x02
@@ -82,6 +85,7 @@ class SimulatorConfig:
     portMidi: int
     scale: int
     fonts: dict[int, FontMetrics]
+    drumkits: Path = DEFAULT_DRUMKITS_PATH
 
 
 DEFAULT_FONTS = {
@@ -159,7 +163,86 @@ def load_config(path: Path | str) -> SimulatorConfig:
         advance = _positive_int(metrics["advance"], f"fonts.{key}.advance")
         fonts[font_id] = FontMetrics(height=height, advance=advance)
 
-    return SimulatorConfig(host=host, port=port, portMidi=port_midi, scale=scale, fonts=fonts)
+    drumkits_value = raw.get("drumkits")
+    if drumkits_value is None:
+        drumkits = DEFAULT_DRUMKITS_PATH
+    elif not isinstance(drumkits_value, str) or not drumkits_value:
+        raise ConfigurationError("drumkits must be a non-empty path string")
+    else:
+        drumkits = Path(drumkits_value).expanduser()
+        if not drumkits.is_absolute():
+            # Relative overrides are resolved beside the selected JSON file.
+            drumkits = config_path.parent / drumkits
+
+    return SimulatorConfig(
+        host=host,
+        port=port,
+        portMidi=port_midi,
+        scale=scale,
+        fonts=fonts,
+        drumkits=drumkits,
+    )
+
+
+@dataclass(frozen=True)
+class MidiNote:
+    code: int
+    identifier: str
+    name: str
+
+    @property
+    def label(self) -> str:
+        title = self.name or self.identifier or f"note_{self.code:02X}"
+        return f"{title} (0x{self.code:02X})"
+
+
+def _parse_note_code(value: str, description: str) -> int:
+    value = value.strip()
+    base = 16 if value.lower().startswith("0x") else 10
+    try:
+        code = int(value, base)
+    except ValueError as exc:
+        raise ConfigurationError(f"{description} has invalid MIDI code {value!r}") from exc
+    if not 0 <= code <= 127:
+        raise ConfigurationError(f"{description} MIDI code must be from 0 through 127")
+    return code
+
+
+def load_notes(path: Path | str) -> list[MidiNote]:
+    """Load every note from drumkits.xml, using its first input as a fallback."""
+
+    notes_path = Path(path)
+    try:
+        root = ET.parse(notes_path).getroot()
+    except (OSError, ET.ParseError) as exc:
+        raise ConfigurationError(f"cannot read drumkits XML {notes_path}: {exc}") from exc
+
+    notes_node = root.find("notes")
+    if notes_node is None:
+        raise ConfigurationError(f"drumkits XML {notes_path} has no 'notes' node")
+
+    notes = []
+    for index, note_node in enumerate(notes_node.findall("note")):
+        identifier = note_node.get("id", "")
+        description = f"note {index} ({identifier or 'unnamed'})"
+        code_value = note_node.get("code")
+        if code_value is None:
+            # HH_o and HH_i in the supplied configuration use input codes instead
+            # of a direct code attribute.  A note has one dropdown value, so use
+            # its first input code in that representation.
+            input_node = note_node.find("input")
+            if input_node is not None:
+                code_value = input_node.get("code")
+        if code_value is None:
+            raise ConfigurationError(f"{description} has neither a code nor an input code")
+        notes.append(
+            MidiNote(
+                code=_parse_note_code(code_value, description),
+                identifier=identifier,
+                name=note_node.get("name", ""),
+            )
+        )
+    return notes
 
 
 # Classic 5 x 7 ASCII glyphs, stored as five columns per character.  Bit zero
@@ -998,8 +1081,8 @@ class NetworkServer:
             self._thread.join(timeout=1.0)
 
 
-class ConnectionOnlyServer:
-    """Accept one client at a time without consuming or returning data."""
+class MidiServer:
+    """Single-client TCP server for raw three-byte MIDI messages."""
 
     def __init__(self, host: str, port: int, logger: logging.Logger):
         self.host = host
@@ -1008,9 +1091,11 @@ class ConnectionOnlyServer:
         self._stop = threading.Event()
         self._client: Optional[socket.socket] = None
         self._client_lock = threading.Lock()
+        self._outgoing: queue.Queue[bytes] = queue.Queue()
+        self._generation = 0
         self._thread = threading.Thread(
             target=self._run,
-            name="ui-simulator-connection-only",
+            name="ui-simulator-midi",
             daemon=True,
         )
         self._listener = _make_listener(host, port)
@@ -1018,9 +1103,49 @@ class ConnectionOnlyServer:
     def start(self) -> None:
         self._thread.start()
 
-    def is_connected(self) -> bool:
+    def connection_token(self) -> Optional[int]:
+        """Return a token identifying the currently connected MIDI client."""
+
         with self._client_lock:
-            return self._client is not None
+            if self._client is None:
+                return None
+            return self._generation
+
+    def is_connected(self, token: Optional[int] = None) -> bool:
+        with self._client_lock:
+            return self._client is not None and (token is None or token == self._generation)
+
+    def send_note_on(self, note: int, velocity: int, token: Optional[int] = None) -> bool:
+        """Queue NOTE_ON without performing socket I/O on the GUI thread."""
+
+        if not 0 <= note <= 127 or not 0 <= velocity <= 127:
+            raise ValueError("MIDI note and velocity must be from 0 through 127")
+        message = bytes((0x90, note, velocity))
+        with self._client_lock:
+            if self._client is None or (token is not None and token != self._generation):
+                return False
+            self._outgoing.put(message)
+            return True
+
+    def _drain_outgoing(self) -> None:
+        """Discard queued messages while holding ``_client_lock``."""
+
+        while True:
+            try:
+                self._outgoing.get_nowait()
+            except queue.Empty:
+                return
+
+    def _send_queued(self, connection: socket.socket) -> None:
+        while not self._stop.is_set():
+            try:
+                message = self._outgoing.get_nowait()
+            except queue.Empty:
+                return
+            # A finite timeout prevents a non-reading client from blocking the
+            # network thread forever.  sendall writes the complete message and
+            # handles partial socket writes.
+            connection.sendall(message)
 
     @staticmethod
     def _close_connection(connection: socket.socket) -> None:
@@ -1076,8 +1201,9 @@ class ConnectionOnlyServer:
 
         error_flags = select.POLLHUP | select.POLLERR | getattr(select, "POLLNVAL", 0)
         while not self._stop.is_set():
+            self._send_queued(connection)
             try:
-                events = poller.poll(100)
+                events = poller.poll(50)
             except (OSError, ValueError):
                 return
             if self._peer_closed(connection):
@@ -1097,32 +1223,36 @@ class ConnectionOnlyServer:
                 continue
             except OSError as exc:
                 if not self._stop.is_set():
-                    self.logger.error("Connection-only listening socket failed: %s", exc)
+                    self.logger.error("MIDI listening socket failed: %s", exc)
                 break
 
             if self._stop.is_set():
                 connection.close()
                 break
             try:
-                connection.setblocking(False)
+                connection.settimeout(0.1)
             except OSError:
                 connection.close()
                 continue
 
             with self._client_lock:
+                self._generation += 1
                 self._client = connection
-            self.logger.info("Connection-only client connected: %s", address)
+                self._drain_outgoing()
+            self.logger.info("MIDI client connected: %s", address)
             try:
                 self._monitor_client(connection)
             except Exception:
-                self.logger.exception("Unexpected connection-only client error")
+                if not self._stop.is_set():
+                    self.logger.exception("Unexpected MIDI client error")
             finally:
                 with self._client_lock:
                     if self._client is connection:
                         self._client = None
+                        self._drain_outgoing()
                 self._close_connection(connection)
             if not self._stop.is_set():
-                self.logger.info("Connection-only listener ready for another client")
+                self.logger.info("MIDI listener ready for another client")
 
     def close(self) -> None:
         self._stop.set()
@@ -1133,6 +1263,7 @@ class ConnectionOnlyServer:
         with self._client_lock:
             client = self._client
             self._client = None
+            self._drain_outgoing()
         if client is not None:
             self._close_connection(client)
         if self._thread.is_alive() and threading.current_thread() is not self._thread:
@@ -1271,13 +1402,18 @@ class TkSimulator:
         self,
         root: tk.Tk,
         server: NetworkServer,
+        midi_server: MidiServer,
         events: queue.Queue,
         config: SimulatorConfig,
+        notes: list[MidiNote],
     ):
         self.root = root
         self.server = server
+        self.midi_server = midi_server
         self.events = events
         self.config = config
+        self.note_codes = [note.code for note in notes]
+        self._midi_connected = False
         self._closed = False
         self._active_button: Optional[int] = None
         self._active_token: Optional[int] = None
@@ -1301,8 +1437,10 @@ class TkSimulator:
         self.status_label.pack(side=tk.TOP, fill=tk.X)
         self.drawing = TkDrawing(self.canvas, config.scale, config.fonts)
 
-        button_panel = tk.Frame(root)
-        button_panel.pack(side=tk.BOTTOM, fill=tk.X, pady=4)
+        controls_panel = tk.Frame(root)
+        controls_panel.pack(side=tk.BOTTOM, fill=tk.X, pady=4)
+        button_panel = tk.Frame(controls_panel)
+        button_panel.pack(side=tk.TOP, fill=tk.X)
         for label, button_id in BUTTON_IDS.items():
             button = tk.Button(button_panel, text=label, width=7, command=lambda: None)
             button.pack(side=tk.LEFT, padx=2)
@@ -1313,6 +1451,37 @@ class TkSimulator:
             button.bind("<ButtonRelease-1>", self._button_release)
             button.bind("<KeyPress>", self._key_press, add="+")
             button.bind("<KeyRelease>", self._key_release, add="+")
+
+        # MIDI controls are deliberately below the six existing UI buttons.
+        midi_panel = tk.LabelFrame(controls_panel, text="MIDI NOTE_ON")
+        midi_panel.pack(side=tk.TOP, fill=tk.X, pady=(4, 0))
+        midi_panel.columnconfigure(1, weight=1)
+        ttk.Label(midi_panel, text="Note").grid(row=0, column=0, padx=4, pady=2, sticky="w")
+        self.note_selector = ttk.Combobox(
+            midi_panel,
+            values=[note.label for note in notes],
+            state="readonly" if notes else "disabled",
+            width=32,
+        )
+        self.note_selector.grid(row=0, column=1, padx=4, pady=2, sticky="ew")
+        if notes:
+            self.note_selector.current(0)
+        ttk.Label(midi_panel, text="Velocity (0-127)").grid(
+            row=1, column=0, padx=4, pady=2, sticky="w"
+        )
+        self.velocity_entry = ttk.Entry(midi_panel, width=8)
+        self.velocity_entry.insert(0, "100")
+        self.velocity_entry.grid(row=1, column=1, padx=4, pady=2, sticky="w")
+        self.send_midi_button = ttk.Button(
+            midi_panel,
+            text="Send NOTE_ON",
+            command=self._send_note_on,
+            state="normal" if notes else "disabled",
+        )
+        self.send_midi_button.grid(row=2, column=0, columnspan=2, padx=4, pady=2, sticky="ew")
+        self.midi_status_label = ttk.Label(midi_panel, text="Waiting for MIDI client")
+        self.midi_status_label.grid(row=3, column=0, columnspan=2, padx=4, pady=2, sticky="w")
+
         # The pressed widget has a grab.  The root binding also covers releases
         # elsewhere in the window if a window manager declined the grab.
         root.bind("<ButtonRelease-1>", self._button_release, add="+")
@@ -1320,6 +1489,27 @@ class TkSimulator:
         root.bind("<KeyRelease>", self._key_release, add="+")
         root.protocol("WM_DELETE_WINDOW", self.close)
         self._poll_timer = root.after(50, self._poll_events)
+
+    def _send_note_on(self) -> None:
+        selected = self.note_selector.current()
+        if selected < 0 or selected >= len(self.note_codes):
+            self.midi_status_label.configure(text="Select a note")
+            return
+        try:
+            velocity = int(self.velocity_entry.get().strip(), 10)
+        except ValueError:
+            self.midi_status_label.configure(text="Velocity must be an integer from 0 through 127")
+            return
+        if not 0 <= velocity <= 127:
+            self.midi_status_label.configure(text="Velocity must be an integer from 0 through 127")
+            return
+
+        note = self.note_codes[selected]
+        token = self.midi_server.connection_token()
+        if token is None or not self.midi_server.send_note_on(note, velocity, token):
+            self.midi_status_label.configure(text="MIDI client not connected")
+            return
+        self.midi_status_label.configure(text=f"NOTE_ON queued: note=0x{note:02X}, velocity={velocity}")
 
     def _button_press(self, button_id: int, event: tk.Event) -> str:
         self._flush_pending_key_release()
@@ -1480,6 +1670,12 @@ class TkSimulator:
                     # an interaction belonging to a newer connection.
                     if not self.server.is_connected(self._active_token):
                         self._cancel_active()
+        midi_connected = self.midi_server.is_connected()
+        if midi_connected != self._midi_connected:
+            self._midi_connected = midi_connected
+            self.midi_status_label.configure(
+                text="MIDI client connected" if midi_connected else "Waiting for MIDI client"
+            )
         if not self._closed:
             self._poll_timer = self.root.after(50, self._poll_events)
 
@@ -1494,6 +1690,7 @@ class TkSimulator:
                 pass
         self._cancel_active()
         self.server.close()
+        self.midi_server.close()
         self.root.destroy()
 
 
@@ -1506,6 +1703,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     try:
         config = load_config(args.config)
+        notes = load_notes(config.drumkits)
     except ConfigurationError as exc:
         print(f"ui_simulator: {exc}", file=sys.stderr)
         return 2
@@ -1521,7 +1719,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 1
 
     try:
-        connection_server = ConnectionOnlyServer(config.host, config.portMidi, logger)
+        midi_server = MidiServer(config.host, config.portMidi, logger)
     except OSError as exc:
         server.close()
         print(
@@ -1534,18 +1732,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         root = tk.Tk()
     except tk.TclError as exc:
         server.close()
-        connection_server.close()
+        midi_server.close()
         print(f"ui_simulator: cannot open Tkinter window: {exc}", file=sys.stderr)
         return 1
 
     try:
-        application = TkSimulator(root, server, events, config)
+        application = TkSimulator(root, server, midi_server, events, config, notes)
         server.start()
-        connection_server.start()
+        midi_server.start()
         root.mainloop()
     finally:
         server.close()
-        connection_server.close()
+        midi_server.close()
     return 0
 
 

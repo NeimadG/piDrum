@@ -10,13 +10,15 @@ This is the standalone specification for a UI simulator that communicates with p
   ```json
   {
     "port": 5000,
-    "portMidi": 5001
+    "portMidi": 5001,
+    "drumkits": "../config/drumkits.xml"
   }
   ```
 - `port` is the UI TCP port on which the simulator listens. The value `5000` is an example, not a fixed default; the simulator must use the value from the JSON file.
-- `portMidi` is the mandatory port for the simulator's separate connection-only listener. Its application protocol is not specified here.
-- TCP carries the same byte stream and frame protocol described below.
-- TCP client to simulator: drawing commands. Simulator to client: acknowledgements, button events, direct-button events, and debug strings.
+- `portMidi` is the mandatory port for the simulator's separate MIDI server. Its raw MIDI protocol is specified below.
+- `drumkits` is optional and defaults to the repository's `config/drumkits.xml`; a relative override is resolved beside the JSON file.
+- The UI connection on `port` carries the same byte stream and frame protocol described below. The MIDI connection on `portMidi` carries raw three-byte `NOTE_ON` messages instead.
+- TCP client to simulator: drawing commands. On the UI connection, simulator to client: acknowledgements and normal-button events.
 - Do not wait for a hello handshake; no hello exchange is implemented.
 
 ## Frames
@@ -105,13 +107,28 @@ Example raw `BTN_LEFT`/`BTN_PUSH` frame:
 8A B4 CC E5 08 0B 40 00
 ```
 
+## MIDI server: simulator to client
+
+The simulator listens for one MIDI client on `portMidi`. The UI's note dropdown is populated from every `note` below `notes` in `drumkits.xml`. It uses the note's `code` attribute, or the first nested `input` code when no direct `code` exists. The velocity textbox accepts decimal values from 0 through 127.
+
+When the user presses `Send NOTE_ON` while a MIDI client is connected, the simulator sends exactly three raw bytes:
+
+```text
+offset  size  value
+0       1     0x90 (NOTE_ON, MIDI channel 1)
+1       1     selected note code
+2       1     selected velocity
+```
+
+These are raw MIDI bytes, not UI frames: there is no magic, length byte, ACK, checksum, or hello exchange. If the MIDI client disconnects, pending messages are discarded and the simulator resumes listening. A send attempted without a connected client is ignored.
 
 ## Simulator checklist
 
 - Parse magic and length-prefixed frames across partial TCP reads.
 - Handle multiple commands per frame and preserve drawing/text state.
 - ACK every client frame within the timeout.
-- Generate normal buttons with raw states, and direct buttons with packed two-bit statuses.
-- NUL-terminate debug strings and do not wait for a hello handshake.
+- Generate normal buttons with raw states; direct-button and debug-string generation are outside this version's scope.
+- Do not wait for a hello handshake.
+- Populate the note dropdown from `drumkits.xml`, validate velocity from 0 through 127, and send raw `90 note velocity` bytes on `portMidi` only while a MIDI client is connected.
 
 
