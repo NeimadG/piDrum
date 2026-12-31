@@ -334,6 +334,9 @@ void SoundPlayer::addActiveSoundAt(uint32_t i_soundPos, uint32_t i_attackFactorO
 {
   if(_sound.get() != NULL)
   {
+#ifdef BUILD_SIMU
+    printf("Demarrer le son %s volume %f\n", _sound->getFileName().c_str(), _volume);
+#endif
     //si tous les emplacements sont occupes, trouver le plus ancien et l'utiliser
 
     uint32_t slotIndex = _activeSoundCount;
@@ -482,11 +485,14 @@ void SoundPlayer::addActiveSound(float i_volumeFactor, float i_paramVol, uint8_t
       break;
   }
 
-  //LOG("%s : lancement d'un son, velocity=%d (en cours %d), l=%f r=%f\n", _name.c_str(), i_velocity, _activeSoundCount, _volumeL, _volumeR);
+  // LOG("%s : lancement d'un son, velocity=%d (en cours %d), l=%f r=%f\n", _name.c_str(), i_velocity, _activeSoundCount, _volumeL, _volumeR);
 
 
   if(_sound.get() != NULL)
   {
+#ifdef BUILD_SIMU
+    printf("Demarrer le son %s volume %f\n", _sound->getFileName().c_str(), _volume);
+#endif
     //si tous les emplacements sont occupes, trouver le plus ancien et l'utiliser
 
     uint32_t slotIndex = _activeSoundCount;
@@ -675,7 +681,7 @@ int32_t SimpleInstComponent::getStrategy() const
 void SimpleInstComponent::trigger(uint8_t i_velocity, float i_volume)
 {
   float resultVolume = i_volume * _volume * _volumeLaw.getValue(i_velocity);
-//  LOG("Trigger Simple instrument %d %f (%f, vl %f)\n", i_velocity, i_volume, resultVolume, _volumeLaw.getValue(i_velocity));
+  // LOG("Trigger Simple instrument %d %f (%f, vl %f) strat %d\n", i_velocity, i_volume, resultVolume, _volumeLaw.getValue(i_velocity), _strategy);
 
   size_t selectedSound = 0;
   if(_strategy == e_strategy_alea)
@@ -749,7 +755,11 @@ void SimpleInstComponent::updatePan(float i_newPan)
 
 void SimpleInstComponent::command(const unsigned char i_command, const unsigned char /* i_note */, const unsigned char i_velocity)
 {
-  //printf("%10s : simple command %d velocity %d (%d), volume %f\n", _name.c_str(), i_command, i_velocity, _soundList.size(), _volume);
+//  printf("%10s : simple command 0x%02X velocity %d (%d), volume %f\n", _name.c_str(),
+//      i_command,
+//      i_velocity,
+//      uint32_t(_soundList.size()),
+//      _volume);
   if((i_command & 0xF0) == 0x90) //note on
   {
     trigger(i_velocity);
